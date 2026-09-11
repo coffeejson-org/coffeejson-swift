@@ -199,6 +199,22 @@ compares each view against the published schema and walks the schema for a
 closed set no type here vends, so a transcription slip fails rather than
 degrading quietly.
 
+### Gear names a family, and you supply its display name
+
+A registry `id` names a product family, and `variant` names one member of it.
+For example, `hario-v60` covers every V60, and `02` is one variant. This
+package ships no registry, so you get the gear object itself:
+
+```swift
+recipe.brewer?.id        // "hario-v60": show your own label for this id
+recipe.brewer?.variant   // "02": show it beside that label
+recipe.brewerLabel       // nil: the document gives no display name
+```
+
+`grinder` and `basket` work the same way. `brewerLabel` and
+`grindDescription` show a stated `label` as written. Without a `label`, they
+show `brand` and `model`, then `variant`.
+
 ### The decoder reads what the schema defines, and nothing else
 
 A document in a shape the schema rejects fails to decode instead of degrading.

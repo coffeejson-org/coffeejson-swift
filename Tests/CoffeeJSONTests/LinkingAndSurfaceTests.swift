@@ -170,7 +170,7 @@ struct PublicSurfaceTests {
         let recipe = CoffeeJSON.Recipe(
             title: "Full surface",
             method: "pour_over",
-            brewer: CoffeeJSON.Gear(id: "hario-v60", brand: "Hario", model: "V60"),
+            brewer: CoffeeJSON.Gear(id: "hario-v60", variant: "02"),
             coffee: .grams(15),
             water: .grams(250),
             ratio: 16.7,

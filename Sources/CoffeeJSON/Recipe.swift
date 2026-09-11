@@ -169,19 +169,35 @@ public enum KnownBrewMethod: String, Sendable, Equatable, CaseIterable {
     case other
 }
 
-/// A piece of equipment (brewer, grinder, or basket). `id` is a canonical
-/// registry slug or the literal `"custom"`. A consumer must not fail on an
-/// unrecognized `id`; it falls back to `label`, then `brand` / `model`.
+/// A piece of equipment: a brewer, a grinder, or a basket. `id` is a registry
+/// slug that names a product family, or `"custom"`. A consumer must not fail on
+/// an unknown `id`. It uses `label`, then `brand` and `model`.
+///
+/// For a known `id`, the registry gives the brand and model, so a producer
+/// omits them and writes only ``variant``.
 public struct Gear: Codable, Sendable, Equatable, Hashable {
     public var id: String?
+    /// The brand, for gear that is not in the registry.
     public var brand: String?
+    /// The model, for gear that is not in the registry. A size or generation
+    /// goes in ``variant``.
     public var model: String?
+    /// Which member of the family this is, as the maker writes it. For example,
+    /// a size (`02`), a material, or a generation (`Gen 2`).
+    public var variant: String?
     public var label: String?
 
-    public init(id: String? = nil, brand: String? = nil, model: String? = nil, label: String? = nil) {
+    public init(
+        id: String? = nil,
+        brand: String? = nil,
+        model: String? = nil,
+        variant: String? = nil,
+        label: String? = nil
+    ) {
         self.id = id
         self.brand = brand
         self.model = model
+        self.variant = variant
         self.label = label
     }
 }

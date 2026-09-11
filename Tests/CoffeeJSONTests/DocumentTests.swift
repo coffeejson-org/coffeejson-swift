@@ -28,7 +28,7 @@ struct DocumentTests {
           "recipes": [ {
             "title": "Sunday V60",
             "method": "pour_over",
-            "brewer": { "id": "hario-v60", "brand": "Hario", "model": "V60", "label": "Hario V60" },
+            "brewer": { "id": "hario-v60", "variant": "02", "label": "Hario V60" },
             "coffee": { "value": 15,  "unit": "gram" },
             "water":  { "value": 250, "unit": "gram" },
             "ratio": 16.7,
@@ -50,6 +50,7 @@ struct DocumentTests {
         #expect(r.method == "pour_over")
         #expect(r.brewer?.id == "hario-v60")
         #expect(r.brewer?.label == "Hario V60")
+        #expect(r.brewer?.variant == "02")
         #expect(r.ratio == 16.7)
         #expect(r.waterTemp?.celsius == 94)
         #expect(r.grind?.setting == "22 clicks")

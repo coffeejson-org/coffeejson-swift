@@ -64,6 +64,18 @@ struct ReadmeSamplesTests {
         #expect(CalendarDay(year: 2026, month: 6, day: 20)?.iso8601 == "2026-06-20")
     }
 
+    @Test("the gear sample hands over the family and its variant")
+    func gearSample() throws {
+        let recipe = try #require(try CoffeeJSON.Codec.decodeDocument(Data(#"""
+        {"coffeejson":"1.0","recipes":[{"title":"V60","coffee":{"value":15,"unit":"gram"},
+          "water":{"value":250,"unit":"gram"},"brewer":{"id":"hario-v60","variant":"02"}}]}
+        """#.utf8)).recipes.first)
+
+        #expect(recipe.brewer?.id == "hario-v60")
+        #expect(recipe.brewer?.variant == "02")
+        #expect(recipe.brewerLabel == nil)
+    }
+
     @Test("the translation sample pairs wording with steps")
     func localizationSample() throws {
         let bytes = Data(#"""

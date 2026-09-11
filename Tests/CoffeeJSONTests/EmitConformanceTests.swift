@@ -51,7 +51,7 @@ struct EmitConformanceTests {
             recipes: [
                 Recipe(
                     id: "morning", title: "4:6 Method", method: "pour_over",
-                    brewer: Gear(id: "hario-v60", brand: "Hario", model: "V60"),
+                    brewer: Gear(id: "hario-v60", variant: "02"),
                     coffee: .grams(20), water: .grams(300), ratio: 15,
                     waterTemp: .celsius(min: 92, max: 94),
                     grind: Grind(setting: "22 clicks", micronsApprox: 700, size: "medium_fine"),
@@ -75,7 +75,7 @@ struct EmitConformanceTests {
                     brewer: Gear(id: "custom", label: "A lever"),
                     coffee: .grams(18), yield: .grams(36),
                     waterTemp: .celsius(93), pressure: .bar(9), preinfusionSeconds: 3.5,
-                    basket: Gear(id: "vst-18g", label: "VST 18 g"),
+                    basket: Gear(id: "vst-precision", variant: "18 g"),
                     finishSeconds: 27),
             ],
             tastings: [Tasting(

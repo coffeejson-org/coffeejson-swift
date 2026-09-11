@@ -216,7 +216,7 @@ struct DecodeDocumentTests {
         { "coffeejson": "1.0",
           "recipes": [ { "title": "Espresso", "method": "espresso", "basis": "yield",
             "coffee": { "value": 18, "unit": "gram" }, "yield": { "value": 36, "unit": "gram" },
-            "basket": { "id": "vst-18g" } } ] }
+            "basket": { "id": "vst-precision", "variant": "18 g" } } ] }
         """.utf8)
         let recipe = try #require(try Codec.decodeDocument(json).recipes.first)
         let raw = try #require(recipe.rawJSON)

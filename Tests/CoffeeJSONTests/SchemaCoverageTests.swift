@@ -16,8 +16,8 @@ struct SchemaCoverageTests {
 
     @Test("an espresso recipe carries its basket")
     func recipeBasket() throws {
-        let r = try decodeRecipe(#"{"coffeejson":"1.0","recipes":[{"title":"Shot","basket":{"id":"vst-18g","label":"VST 18 g"},"coffee":{"value":18,"unit":"gram"},"yield":{"value":36,"unit":"gram"},"basis":"yield"}]}"#)
-        #expect(r.basket?.label == "VST 18 g")
+        let r = try decodeRecipe(#"{"coffeejson":"1.0","recipes":[{"title":"Shot","basket":{"id":"vst-precision","variant":"18 g"},"coffee":{"value":18,"unit":"gram"},"yield":{"value":36,"unit":"gram"},"basis":"yield"}]}"#)
+        #expect(r.basket == Gear(id: "vst-precision", variant: "18 g"))
     }
 
     @Test("a recipe carries the qualitative grind size")
@@ -66,7 +66,7 @@ struct SchemaCoverageTests {
     func publishedGrindSize() throws {
         let r = try decodeRecipe(#"""
         {"coffeejson":"1.0","recipes":[{"title":"Equator Coffees — Hario V60","method":"pour_over",
-          "brewer":{"id":"hario-v60","brand":"Hario"},
+          "brewer":{"id":"hario-v60"},
           "coffee":{"value":24,"unit":"gram"},"water":{"value":360,"unit":"gram"},"ratio":15,
           "water_temp":{"value":205,"unit":"fahrenheit"},
           "grind":{"size":"medium_fine"},
@@ -82,7 +82,7 @@ struct SchemaCoverageTests {
         let r = try decodeRecipe(#"""
         {"coffeejson":"1.0","recipes":[{"title":"April Selection — April Hybrid Brewer","method":"pour_over",
           "coffee":{"value":14,"unit":"gram"},"water":{"value":240,"unit":"gram"},
-          "grind":{"grinder":{"id":"mahlkonig-ek43","brand":"Mahlkönig","model":"EK43"}},
+          "grind":{"grinder":{"id":"mahlkonig-ek43"}},
           "steps":[
             {"at_s":0,"to_water":{"value":40,"unit":"gram"},"action_duration_s":10,"instruction":"open the valve; pour 40 g in a circle"},
             {"at_s":40,"to_water":{"value":140,"unit":"gram"},"action_duration_s":10,"instruction":"close the valve; pour 100 g"},

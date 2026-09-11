@@ -54,6 +54,9 @@ public struct ImportedRecipe: Equatable, Hashable, Sendable {
     /// render the window from ``rawJSON``.
     public var derivedQuantities: DerivedQuantities
 
+    /// The brewer as the document states it. For a registered `id`, show your
+    /// own label for the id, with ``Gear/variant`` beside it.
+    public var brewer: Gear?
     /// The filter basket (espresso), when stated.
     public var basket: Gear?
     /// The brew filter this recipe calls for. A source that offers a choice
@@ -65,6 +68,8 @@ public struct ImportedRecipe: Equatable, Hashable, Sendable {
     /// middle term, and ``grindSize`` and ``micronsApprox`` beside it are the
     /// verbatim ones.
     public var grindDescription: String?
+    /// The grinder as the document states it. Read it the same way as ``brewer``.
+    public var grinder: Gear?
     /// Qualitative grind size, verbatim — read it through ``KnownGrindSize``.
     /// Kept out of ``grindDescription`` because it is a vocabulary token a
     /// consumer localizes, not prose the sender wrote.
@@ -76,6 +81,8 @@ public struct ImportedRecipe: Equatable, Hashable, Sendable {
 
     /// Raw `method` slug (e.g. `pour_over`) for display.
     public var methodSlug: String?
+    /// The `label` as written, else `brand` and `model` followed by
+    /// ``Gear/variant``. `nil` when the document states neither.
     public var brewerLabel: String?
     public var micronsApprox: Double?
     /// Every step the brew model could not schedule as a pour, in order —
@@ -132,9 +139,11 @@ public struct ImportedRecipe: Equatable, Hashable, Sendable {
         waterMilliliters: Double? = nil,
         waterTemperatureCelsius: Double? = nil,
         derivedQuantities: DerivedQuantities = [],
+        brewer: Gear? = nil,
         basket: Gear? = nil,
         filter: Filter? = nil,
         grindDescription: String? = nil,
+        grinder: Gear? = nil,
         grindSize: String? = nil,
         pourSteps: [ImportedPourStep] = [],
         finishSeconds: Double? = nil,
@@ -166,9 +175,11 @@ public struct ImportedRecipe: Equatable, Hashable, Sendable {
         self.waterMilliliters = waterMilliliters
         self.waterTemperatureCelsius = waterTemperatureCelsius
         self.derivedQuantities = derivedQuantities
+        self.brewer = brewer
         self.basket = basket
         self.filter = filter
         self.grindDescription = grindDescription
+        self.grinder = grinder
         self.grindSize = grindSize
         self.pourSteps = pourSteps
         self.finishSeconds = finishSeconds

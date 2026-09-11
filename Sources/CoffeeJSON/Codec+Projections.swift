@@ -122,9 +122,11 @@ extension Codec {
             waterMilliliters: waterMilliliters,
             waterTemperatureCelsius: wire.waterTemp?.effectiveCelsius,
             derivedQuantities: derived,
+            brewer: wire.brewer,
             basket: wire.basket,
             filter: wire.filter,
             grindDescription: grindDescription(wire.grind),
+            grinder: wire.grind?.grinder,
             grindSize: wire.grind?.size,
             pourSteps: pours,
             finishSeconds: wire.finishSeconds,
@@ -196,13 +198,15 @@ extension Codec {
         return trimmed
     }
 
-    /// The explicit `label`, else `brand`+`model`, else nil. Never fails on an
-    /// unrecognized `id`.
+    /// The `label` as written, else `brand` and `model` followed by `variant`,
+    /// else nil. A label can already contain the variant, so nothing is added.
     private static func gearLabel(_ gear: Gear?) -> String? {
         guard let gear else { return nil }
         if let label = gear.label, !label.isEmpty { return label }
-        let brandModel = [gear.brand, gear.model].compactMap { $0 }.joined(separator: " ")
-        return brandModel.isEmpty ? nil : brandModel
+        let brandModel = [gear.brand, gear.model].compactMap { $0 }.filter { !$0.isEmpty }
+        guard !brandModel.isEmpty else { return nil }
+        let variant = [gear.variant].compactMap { $0 }.filter { !$0.isEmpty }
+        return (brandModel + variant).joined(separator: " ")
     }
 
     /// The sender's grind composed into one display string, e.g. "Comandante
