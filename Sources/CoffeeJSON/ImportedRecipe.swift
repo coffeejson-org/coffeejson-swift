@@ -54,8 +54,8 @@ public struct ImportedRecipe: Equatable, Hashable, Sendable {
     /// render the window from ``rawJSON``.
     public var derivedQuantities: DerivedQuantities
 
-    /// The brewer as the document states it. For a registered `id`, show your
-    /// own label for the id, with ``Gear/variant`` beside it.
+    /// The brewer as the document states it. Render it with
+    /// ``Gear/displayLabel(using:)`` to supply your own labels.
     public var brewer: Gear?
     /// The filter basket (espresso), when stated.
     public var basket: Gear?
@@ -81,8 +81,9 @@ public struct ImportedRecipe: Equatable, Hashable, Sendable {
 
     /// Raw `method` slug (e.g. `pour_over`) for display.
     public var methodSlug: String?
-    /// The `label` as written, else `brand` and `model` followed by
-    /// ``Gear/variant``. `nil` when the document states neither.
+    /// The registry's label for a known ``Gear/id`` with ``Gear/variant`` beside
+    /// it; for `custom` and an unrecognized id, the stated `label` as written,
+    /// then `brand` and `model`, then the id itself.
     public var brewerLabel: String?
     public var micronsApprox: Double?
     /// Every step the brew model could not schedule as a pour, in order —

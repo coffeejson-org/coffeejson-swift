@@ -56,3 +56,7 @@ jobs:
         with:
           node-version: 26
       - run: node coffeejson-swift/scripts/check-schema-coverage.mjs "$GITHUB_WORKSPACE/coffeejson"
+      # The gear label map is generated from the same registry, so a registry
+      # change that never reaches the generated file ships a stale name.
+      - run: node coffeejson-swift/scripts/gen-gear-labels.mjs "$GITHUB_WORKSPACE/coffeejson"
+      - run: git -C coffeejson-swift diff --exit-code -- Sources/CoffeeJSON/GearLabels.swift

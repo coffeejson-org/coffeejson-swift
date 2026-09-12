@@ -10,13 +10,21 @@ struct GearTests {
 
     @Test("a gear variant is read off the wire and emitted back")
     func variantRoundTrips() throws {
-        let document = try decodeWireDocument(#"{"coffeejson":"1.0","recipes":[{"title":"V60","brewer":{"id":"hario-v60","variant":"02"}}]}"#)
+        let document = try decodeWireDocument(#"{"coffeejson":"1.1","recipes":[{"title":"V60","brewer":{"id":"hario-v60","variant":"02"}}]}"#)
         let brewer = try #require(document.recipes?.first?.brewer)
         #expect(brewer == Gear(id: "hario-v60", variant: "02"))
 
         let emitted = try JSONEncoder().encode(brewer)
         let object = try #require(try JSONSerialization.jsonObject(with: emitted) as? [String: Any])
         #expect(object as? [String: String] == ["id": "hario-v60", "variant": "02"])
+    }
+
+    @Test("a document understating its version still yields the variant")
+    func variantOnAnUnderstatedVersion() throws {
+        // `variant` arrived in 1.1, so a 1.0 stamp here is wrong at the source. A
+        // consumer is lenient about the stamp and reads the member anyway.
+        let document = try decodeWireDocument(#"{"coffeejson":"1.0","recipes":[{"title":"V60","brewer":{"id":"hario-v60","variant":"02"}}]}"#)
+        #expect(document.recipes?.first?.brewer?.variant == "02")
     }
 
     @Test("the spec's gear-variant fixture keeps every variant",
@@ -30,38 +38,103 @@ struct GearTests {
         #expect(recipe.grind?.grinder == Gear(id: "varia-vs3", variant: "Gen 2"))
     }
 
-    @Test("registered gear with no display string still reaches the import as its id")
-    func registeredGearReachesTheImport() throws {
+    @Test("registered gear resolves to the registry's label, with the variant beside it")
+    func registeredGearResolvesItsLabel() throws {
         let r = try decodeRecipe(#"""
-        {"coffeejson":"1.0","recipes":[{"title":"V60","coffee":{"value":20,"unit":"gram"},"water":{"value":300,"unit":"gram"},
+        {"coffeejson":"1.1","recipes":[{"title":"V60","coffee":{"value":20,"unit":"gram"},"water":{"value":300,"unit":"gram"},
           "brewer":{"id":"hario-v60","variant":"02"},"grind":{"grinder":{"id":"varia-vs3","variant":"Gen 2"},"setting":"4.5"}}]}
         """#)
         #expect(r.brewer == Gear(id: "hario-v60", variant: "02"))
         #expect(r.grinder == Gear(id: "varia-vs3", variant: "Gen 2"))
-        // The package has no registry, so it has no name for a known id.
-        #expect(r.brewerLabel == nil)
-        #expect(r.grindDescription == "4.5")
+        #expect(r.brewerLabel == "Hario V60 02")
+        #expect(r.grindDescription == "Varia VS3 Gen 2, 4.5")
     }
 
-    @Test("a stated label is shown verbatim, and only brand and model carry the variant")
+    @Test("a stated label takes the variant only when it does not name it")
     func fallbackLabelCarriesVariant() throws {
         let r = try decodeRecipe(#"""
         {"coffeejson":"1.0","recipes":[{"title":"x","coffee":{"value":15,"unit":"gram"},"water":{"value":250,"unit":"gram"},
           "brewer":{"id":"custom","label":"Bench dripper","variant":"185"},
           "grind":{"grinder":{"id":"custom","brand":"Acme","model":"Mill","variant":"Gen 2"},"setting":"12"}}]}
         """#)
-        #expect(r.brewerLabel == "Bench dripper")
+        #expect(r.brewerLabel == "Bench dripper 185")
         #expect(r.grindDescription == "Acme Mill Gen 2, 12")
     }
 
-    @Test("a source's own label that already names the variant is not doubled")
-    func sourceLabelIsVerbatim() throws {
-        // Two corpus documents have this shape. The label already contains "01".
+    @Test("a stated label that already names the variant is not doubled")
+    func statedLabelIsNotDoubled() throws {
         let r = try decodeRecipe(#"""
-        {"coffeejson":"1.0","recipes":[{"title":"x","coffee":{"value":13,"unit":"gram"},"water":{"value":225,"unit":"gram"},
+        {"coffeejson":"1.1","recipes":[{"title":"x","coffee":{"value":15,"unit":"gram"},"water":{"value":250,"unit":"gram"},
+          "brewer":{"id":"custom","label":"Hario V60 02","variant":"02"}}]}
+        """#)
+        #expect(r.brewerLabel == "Hario V60 02")
+    }
+
+    @Test("a known id takes the registry's label over the producer's own")
+    func registryLabelWinsForAKnownId() throws {
+        // Two corpus documents state a label beside a known id. The id is the wire
+        // form and the label is the edge, so the consumer's own name wins.
+        let r = try decodeRecipe(#"""
+        {"coffeejson":"1.1","recipes":[{"title":"x","coffee":{"value":13,"unit":"gram"},"water":{"value":225,"unit":"gram"},
           "brewer":{"id":"hario-v60","variant":"01","label":"ドリッパー01（V60）"}}]}
         """#)
-        #expect(r.brewerLabel == "ドリッパー01（V60）")
+        #expect(r.brewerLabel == "Hario V60 01")
         #expect(r.brewer == Gear(id: "hario-v60", variant: "01", label: "ドリッパー01（V60）"))
+    }
+
+    @Test("an unrecognized id falls back to the id itself")
+    func unrecognizedIdFallsBackToTheId() throws {
+        let r = try decodeRecipe(#"""
+        {"coffeejson":"1.1","recipes":[{"title":"x","coffee":{"value":15,"unit":"gram"},"water":{"value":250,"unit":"gram"},
+          "brewer":{"id":"acme-x","variant":"Gen 2"},"grind":{"grinder":{"id":"acme-x"},"setting":"12"}}]}
+        """#)
+        #expect(r.brewerLabel == "acme-x Gen 2")
+        #expect(r.grindDescription == "acme-x, 12")
+    }
+
+    @Test("an unrecognized id is the whole grind description when nothing else is stated")
+    func unrecognizedIdAloneIsTheGrindDescription() throws {
+        let r = try decodeRecipe(#"""
+        {"coffeejson":"1.0","recipes":[{"title":"x","coffee":{"value":15,"unit":"gram"},"water":{"value":250,"unit":"gram"},
+          "grind":{"grinder":{"id":"acme-x"}}}]}
+        """#)
+        #expect(r.grindDescription == "acme-x")
+    }
+
+    @Test("the variant is added only when the label does not name it, bounded by word")
+    func variantMatchIsBounded() {
+        // The `S` inside "Switch" is not the variant `S`.
+        #expect(Gear(id: "custom", variant: "S", label: "Switch dripper")
+            .displayLabel() == "Switch dripper S")
+        #expect(Gear(id: "x-unknown", variant: "01", label: "ドリッパー01（V60）")
+            .displayLabel() == "ドリッパー01（V60）")
+        #expect(Gear(id: "custom", variant: "185", label: "Bench 185B")
+            .displayLabel() == "Bench 185B 185")
+    }
+
+    @Test("`custom` is a sentinel, so it is never shown as a name")
+    func customIsNeverAName() {
+        #expect(Gear(id: "custom", variant: "02").displayLabel() == nil)
+        #expect(Gear(id: "custom").displayLabel() == nil)
+        // An empty label states nothing, so brand and model still answer.
+        #expect(Gear(id: "custom", brand: "Acme", model: "Mill", label: "")
+            .displayLabel() == "Acme Mill")
+        #expect(Gear(id: "not-registered", variant: "02").displayLabel() == "not-registered 02")
+    }
+
+    @Test("a consumer's own labels replace the registry's for a known id")
+    func consumerLabelsOverrideTheRegistry() {
+        let gear = Gear(id: "hario-v60", variant: "02")
+        #expect(gear.displayLabel() == "Hario V60 02")
+        #expect(gear.displayLabel(using: ["hario-v60": "ハリオ V60"]) == "ハリオ V60 02")
+        // Labels that do not carry the id leave the gear with the id it stated.
+        #expect(gear.displayLabel(using: [:]) == "hario-v60 02")
+    }
+
+    @Test("an alias resolves to the label of the id it names, and a tag narrows")
+    func aliasesResolveAndTagsNarrow() {
+        #expect(Gear(id: "sage-bambino").displayLabel() == "Breville Bambino")
+        #expect(GearLabels.forLanguage("ja-JP") == GearLabels.forLanguage("en"))
+        #expect(GearLabels.forLanguage() == GearLabels.forLanguage("en"))
     }
 }

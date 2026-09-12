@@ -7,7 +7,7 @@ framework (see Platforms), and it has no app-specific types.
 
 The module name is `CoffeeJSON`.
 
-Spec: the CoffeeJSON v1.0 specification at https://coffeejson.org
+Spec: the CoffeeJSON v1.1 specification at https://coffeejson.org
 (repo: https://github.com/coffeejson-org/coffeejson).
 
 ## Platforms
@@ -34,7 +34,7 @@ If you want this on the server, say so and we will talk about what that takes.
 Add the package with Swift Package Manager. In `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/coffeejson-org/coffeejson-swift.git", from: "1.0.0")
+.package(url: "https://github.com/coffeejson-org/coffeejson-swift.git", from: "1.1.0")
 ```
 
 Then add the product to your target:
@@ -82,7 +82,7 @@ which names a field instead.
 
 ## What this package models
 
-This package models every field the published 1.0 schema declares, on every
+This package models every field the published 1.1 schema declares, on every
 object it defines: `Document` · `Generator` · `Recipe` · `Grind` · `Step` ·
 `Bean` · `Origin` · `OriginItem` · `Altitude` · `RestDays` · `Tasting` ·
 `PerceivedAxes` · `MeasuredCup` · `Gear` · `Party` · `Filter` · `Addition` ·
@@ -199,21 +199,26 @@ compares each view against the published schema and walks the schema for a
 closed set no type here vends, so a transcription slip fails rather than
 degrading quietly.
 
-### Gear names a family, and you supply its display name
+### Gear names a family, and the registry names the product
 
 A registry `id` names a product family, and `variant` names one member of it.
 For example, `hario-v60` covers every V60, and `02` is one variant. This
-package ships no registry, so you get the gear object itself:
+package ships the registry's own labels, so a known id has a name:
 
 ```swift
-recipe.brewer?.id        // "hario-v60": show your own label for this id
-recipe.brewer?.variant   // "02": show it beside that label
-recipe.brewerLabel       // nil: the document gives no display name
+recipe.brewer?.id        // "hario-v60"
+recipe.brewer?.variant   // "02"
+recipe.brewerLabel       // "Hario V60 02": the registry's label, the variant beside it
 ```
 
-`grinder` and `basket` work the same way. `brewerLabel` and
-`grindDescription` show a stated `label` as written. Without a `label`, they
-show `brand` and `model`, then `variant`.
+`grinder` and `basket` work the same way, and `grindDescription` composes the
+grinder the same way. For `custom` and an id the registry does not carry, a
+stated `label` is shown as written, then `brand` and `model`, then the id
+itself. To show a known id in your own locale, pass your own labels:
+
+```swift
+recipe.brewer?.displayLabel(using: ["hario-v60": "ハリオ V60"])   // "ハリオ V60 02"
+```
 
 ### The decoder reads what the schema defines, and nothing else
 

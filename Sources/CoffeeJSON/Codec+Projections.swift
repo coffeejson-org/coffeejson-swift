@@ -112,6 +112,8 @@ extension Codec {
             derived.insert(.ratio)
         }
 
+        let labels = GearLabels.forLanguage()
+
         return ImportedRecipe(
             id: wire.id,
             title: title,
@@ -125,13 +127,13 @@ extension Codec {
             brewer: wire.brewer,
             basket: wire.basket,
             filter: wire.filter,
-            grindDescription: grindDescription(wire.grind),
+            grindDescription: grindDescription(wire.grind, labels),
             grinder: wire.grind?.grinder,
             grindSize: wire.grind?.size,
             pourSteps: pours,
             finishSeconds: wire.finishSeconds,
             methodSlug: wire.method,
-            brewerLabel: gearLabel(wire.brewer),
+            brewerLabel: gearLabel(wire.brewer, labels),
             micronsApprox: wire.grind?.micronsApprox,
             readOnlySteps: readOnly,
             yieldGrams: yieldGrams,
@@ -198,24 +200,49 @@ extension Codec {
         return trimmed
     }
 
-    /// The `label` as written, else `brand` and `model` followed by `variant`,
-    /// else nil. A label can already contain the variant, so nothing is added.
-    private static func gearLabel(_ gear: Gear?) -> String? {
+    /// Whether `text` already names `variant`, bounded so a run of letters or digits
+    /// around the match is a different word: the `S` in "Switch" is not a variant.
+    private static func names(_ variant: String, in text: String) -> Bool {
+        let escaped = NSRegularExpression.escapedPattern(for: variant)
+        return text.range(
+            of: "(?<![A-Za-z0-9])\(escaped)(?![A-Za-z0-9])",
+            options: .regularExpression
+        ) != nil
+    }
+
+    /// A known `id` resolves to the registry's own label, with `variant` beside it,
+    /// because the id is the wire form and the label is the edge. Only `custom` and
+    /// an unrecognized id use what the producer wrote: the `label` as written, with
+    /// `variant` beside it when the label does not name it, then `brand` and
+    /// `model`, then the id itself.
+    static func gearLabel(_ gear: Gear?, _ labels: [String: String]) -> String? {
         guard let gear else { return nil }
-        if let label = gear.label, !label.isEmpty { return label }
-        let brandModel = [gear.brand, gear.model].compactMap { $0 }.filter { !$0.isEmpty }
-        guard !brandModel.isEmpty else { return nil }
-        let variant = [gear.variant].compactMap { $0 }.filter { !$0.isEmpty }
-        return (brandModel + variant).joined(separator: " ")
+        let id = gear.id ?? ""
+        let known = id.isEmpty || id == "custom" ? nil : labels[id]
+        if known == nil, let label = gear.label, !label.isEmpty {
+            // A stated label often already names the variant, so it is added only
+            // when the label leaves it out.
+            guard let stated = gear.variant, !stated.isEmpty,
+                  !names(stated, in: label) else { return label }
+            return "\(label) \(stated)"
+        }
+        let brandModel = [gear.brand, gear.model]
+            .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ")
+        // `custom` is the escape hatch for off-registry gear, never a product name,
+        // so it is the one id never shown as one.
+        let base = known ?? (brandModel.isEmpty ? (id == "custom" ? "" : id) : brandModel)
+        guard !base.isEmpty else { return nil }
+        guard let variant = gear.variant, !variant.isEmpty else { return base }
+        return "\(base) \(variant)"
     }
 
     /// The sender's grind composed into one display string, e.g. "Comandante
     /// C40, 22 clicks (~700µm)". Grinder scales are not portable, so this is
     /// shown faithfully and never converted.
-    private static func grindDescription(_ grind: Grind?) -> String? {
+    private static func grindDescription(_ grind: Grind?, _ labels: [String: String]) -> String? {
         guard let grind else { return nil }
         var parts: [String] = []
-        if let gear = gearLabel(grind.grinder) { parts.append(gear) }
+        if let gear = gearLabel(grind.grinder, labels) { parts.append(gear) }
         if let setting = grind.setting?.trimmingCharacters(in: .whitespacesAndNewlines),
            !setting.isEmpty {
             parts.append(setting)

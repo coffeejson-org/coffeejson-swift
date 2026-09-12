@@ -16,7 +16,7 @@ struct SchemaCoverageTests {
 
     @Test("an espresso recipe carries its basket")
     func recipeBasket() throws {
-        let r = try decodeRecipe(#"{"coffeejson":"1.0","recipes":[{"title":"Shot","basket":{"id":"vst-precision","variant":"18 g"},"coffee":{"value":18,"unit":"gram"},"yield":{"value":36,"unit":"gram"},"basis":"yield"}]}"#)
+        let r = try decodeRecipe(#"{"coffeejson":"1.1","recipes":[{"title":"Shot","basket":{"id":"vst-precision","variant":"18 g"},"coffee":{"value":18,"unit":"gram"},"yield":{"value":36,"unit":"gram"},"basis":"yield"}]}"#)
         #expect(r.basket == Gear(id: "vst-precision", variant: "18 g"))
     }
 

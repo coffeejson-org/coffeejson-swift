@@ -171,10 +171,11 @@ public enum KnownBrewMethod: String, Sendable, Equatable, CaseIterable {
 
 /// A piece of equipment: a brewer, a grinder, or a basket. `id` is a registry
 /// slug that names a product family, or `"custom"`. A consumer must not fail on
-/// an unknown `id`. It uses `label`, then `brand` and `model`.
+/// an unknown `id`: it uses `label`, then `brand` and `model`, then the id.
 ///
 /// For a known `id`, the registry gives the brand and model, so a producer
-/// omits them and writes only ``variant``.
+/// omits them and writes only ``variant``. Render one with
+/// ``displayLabel(using:)``.
 public struct Gear: Codable, Sendable, Equatable, Hashable {
     public var id: String?
     /// The brand, for gear that is not in the registry.
@@ -199,6 +200,16 @@ public struct Gear: Codable, Sendable, Equatable, Hashable {
         self.model = model
         self.variant = variant
         self.label = label
+    }
+}
+
+extension Gear {
+    /// This gear as one display string. Pass your own labels to show a known ``id``
+    /// in your locale; the default is the registry's own neutral label.
+    public func displayLabel(
+        using labels: [String: String] = GearLabels.forLanguage()
+    ) -> String? {
+        Codec.gearLabel(self, labels)
     }
 }
 
