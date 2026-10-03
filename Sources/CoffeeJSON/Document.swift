@@ -22,9 +22,9 @@ public struct Document: Codable, Sendable, Equatable {
     /// not depend on it, or change how it imports because of it.
     public var generator: Generator?
 
-    /// `CaseIterable` so a test can pin the key set whole. Without it the pin
-    /// sees only the keys a fixture happened to populate — blind to exactly the
-    /// member someone forgot.
+    /// `CaseIterable` so a test can pin the key set whole. Without it the test
+    /// checks only the keys a fixture happened to populate — and misses exactly
+    /// the member someone forgot.
     enum CodingKeys: String, CodingKey, CaseIterable {
         case version = "coffeejson"
         case beans, recipes, tastings, generator
@@ -47,10 +47,9 @@ public struct Document: Codable, Sendable, Equatable {
     /// Hand-written so a malformed `generator` cannot fail the import.
     ///
     /// The spec says a consumer must not change how it imports a document
-    /// because of `generator`, and throwing the document away over it is the
-    /// most extreme form of doing exactly that. `name` stays required for
-    /// producers; a *reader* meeting a generator without one drops the marker
-    /// and keeps the coffee.
+    /// because of `generator`, and failing the import over it would do exactly
+    /// that. `name` stays required for producers; a *reader* meeting a generator
+    /// without one drops the generator and keeps the document.
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         version = try c.decode(String.self, forKey: .version)

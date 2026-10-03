@@ -7,7 +7,7 @@ import Foundation
 ///
 /// A `Date` at UTC midnight, formatted in a local time zone, renders as the
 /// previous day west of UTC: `"roast_date": "2026-06-20"` reads **Jun 19,
-/// 2026**. The roaster's date, off by one, wearing the roaster's authority.
+/// 2026**. The roaster's date, off by one, and still attributed to the roaster.
 @Suite("Calendar day")
 struct CalendarDayTests {
     private func calendar(_ identifier: String) -> Calendar {

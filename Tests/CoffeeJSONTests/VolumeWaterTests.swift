@@ -67,7 +67,7 @@ struct VolumeWaterTests {
     }
 
     @Test func midpointMillilitersMirrorsMidpointGrams() {
-        // The volume set now vends the midpoint its three siblings do, so a
+        // The volume set vends the midpoint its three siblings do, so a
         // consumer labeling a derived volume reads it instead of recomputing.
         #expect(Quantity(min: 200, max: 250, unit: "milliliter").midpointMilliliters == 225)
         #expect(Quantity.milliliters(225).midpointMilliliters == nil)

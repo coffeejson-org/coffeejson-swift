@@ -24,9 +24,9 @@ public enum Codec {
     /// inverse of ``decodeDocument(_:)``. Nil fields are omitted, so no `null`s
     /// reach the wire.
     ///
-    /// There is **no canonical byte form**, and not merely across encode paths:
-    /// neither this one nor the overlay re-emit is order-stable, so encoding the
-    /// same document twice in one process can produce two different byte strings.
+    /// There is **no canonical byte form**. Neither this path nor the overlay
+    /// re-emit is order-stable, so encoding one document twice in one process
+    /// can produce two different byte strings.
     /// A content hash of these bytes identifies a *mint*, not a recipe — do not
     /// build a dedupe or identity contract on byte equality. Canonicalize first
     /// if you need one.
@@ -56,8 +56,8 @@ public enum Codec {
     public static func decodeDocument(_ data: Data) throws -> ImportedDocument {
         let document = try decodedAndGated(data)
         // One untyped parse for every collection's verbatim slices. Best-effort:
-        // a raw payload is what a consumer falls back *from*, never a condition
-        // of import, so a failure here leaves `rawJSON` nil and nothing else.
+        // the raw bytes are never a condition of import, so a failure here
+        // leaves `rawJSON` nil and nothing else.
         let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
         let rawBeanSlices = rawObjects(in: root, key: "beans")
         let beans = (document.beans ?? []).enumerated().map { index, wire -> ImportedBean in
@@ -74,8 +74,7 @@ public enum Codec {
         guard !beans.isEmpty || !recipes.isEmpty else {
             throw ImportError.decode(.emptyDocument)
         }
-        // Tastings carry no verbatim slice: nothing re-emits one, so capturing
-        // the bytes would be fidelity that goes nowhere.
+        // Tastings carry no verbatim slice, because nothing re-emits one.
         let tastings = (document.tastings ?? []).map { importedTasting(from: $0, recipes: recipes) }
         return ImportedDocument(
             beans: beans, recipes: recipes, tastings: tastings, generator: document.generator)
@@ -101,10 +100,9 @@ public enum Codec {
     /// JSON-decode a bare `recipe` or `bean` object, reporting failures as
     /// ``ImportError``.
     ///
-    /// `envelopeKey: nil` is what makes this object mode: with no `coffeejson`
-    /// member out here, no key is the format's identity and no fault can be a
-    /// verdict on the envelope, so a missing key names itself and a wrong type
-    /// names its field, both without exception.
+    /// `envelopeKey: nil` selects object mode. A bare object has no `coffeejson`
+    /// member, so no fault is a verdict on the envelope: a missing key always
+    /// reports itself and a wrong type always reports its field.
     private static func decodeObject<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
         // Before parsing, for the reason ``decodedAndGated(_:)`` gives.
         guard String(data: data, encoding: .utf8) != nil else { throw ImportError.decode(.notUTF8) }
@@ -119,10 +117,9 @@ public enum Codec {
 
     /// The document's already-parsed root, sliced per element of one collection.
     ///
-    /// Takes the parsed root rather than the bytes because every collection comes
-    /// out of the same document: parsing per call meant three passes over one
-    /// payload. The transport caps a share link, but this decoder is public and
-    /// uncapped, so a document read from a file paid that in full.
+    /// Takes the parsed root rather than the bytes, so three collections cost one
+    /// parse. The transport caps a share link, but this decoder is public and
+    /// uncapped, and a document read from a file can be any size.
     private static func rawObjects(in root: [String: Any], key: String) -> [Data?] {
         guard let elements = root[key] as? [Any] else { return [] }
         // Index-preserving on purpose: a slice that fails to re-serialize maps
@@ -171,9 +168,9 @@ public enum Codec {
     /// format, and one whose identity member is not a string leaves it unreadable.
     /// Pass `nil` for a bare object, where no key can mean either thing.
     ///
-    /// Everything else names a field. The blast radius is unchanged — the whole
-    /// parse still fails — but `.notADocument` for one bad value would say the
-    /// format was wrong when one field was.
+    /// Everything else names a field. The outcome is unchanged — the whole parse
+    /// still fails — but `.notADocument` for one bad value would report the
+    /// format as wrong when one field was.
     private static func importError(
         from error: DecodingError, envelopeKey: String?
     ) -> ImportError {
@@ -227,8 +224,8 @@ extension Codec {
     ///
     /// A reference matches byte for byte, so a producer emits all of these in
     /// NFC — two normalization forms of one visible string otherwise fail to
-    /// link, silently (spec envelope § Association). One table, because a key
-    /// one producer path knows and the other does not is that same silence.
+    /// link, silently (spec envelope § Association). One table for both producer
+    /// paths, because a key only one path normalizes fails to link the same way.
     struct LinkingKey<Element> {
         let property: WritableKeyPath<Element, String?>
         let wireName: String

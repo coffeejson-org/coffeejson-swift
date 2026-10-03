@@ -6,9 +6,9 @@ import Foundation
 /// field carrying the wrong type is a fault *in* a document, and reports as
 /// ``ImportError/wrongFieldType(field:)`` naming that field.
 ///
-/// The second half of this suite is the load-bearing half. Narrowing an error
-/// is only safe if the inputs that genuinely deserve it still get it, so the
-/// genuine not-a-document inputs are pinned here rather than left to inference.
+/// The second half of this suite matters most. Narrowing an error is safe only
+/// if the inputs that are not documents still report `.notADocument`, so those
+/// inputs are pinned here.
 @Suite("Wrong field type")
 struct WrongFieldTypeTests {
     @Test("a bean's roaster written as a bare string names roaster, not the format")

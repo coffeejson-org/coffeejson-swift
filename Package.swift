@@ -15,9 +15,9 @@ let package = Package(
             targets: ["CoffeeJSON"]
         ),
         // For test targets: the conformance gate a producer of this format
-        // needs against itself. Vended rather than copied, so every consumer's
-        // gate asks the same question of the same schema with the same
-        // keywords. Never link it into a shipping target.
+        // needs against itself. Vended rather than copied, so every consumer
+        // validates against the same schema with the same keywords. Never link
+        // it into a shipping target.
         .library(
             name: "CoffeeJSONSchemaTesting",
             targets: ["CoffeeJSONSchemaTesting"]

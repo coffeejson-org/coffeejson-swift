@@ -170,8 +170,8 @@ struct ShareLinkPayloadBytesTests {
 
     @Test("a payload over the cap comes back whole here and is refused by the capped entry point")
     func doesNotEnforceTheCap() throws {
-        // The divergence, pinned: without this test the next reader adds the cap
-        // back and silently takes the accessor's whole purpose with it.
+        // Without this test the next reader adds the cap back, and the accessor
+        // loses its whole purpose.
         let oversized = Data(repeating: 0x7B, count: CoffeeJSON.ShareLink.maxPayloadBytes + 1)
         var components = URLComponents()
         components.scheme = "https"

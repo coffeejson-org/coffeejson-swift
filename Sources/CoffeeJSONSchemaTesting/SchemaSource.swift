@@ -5,10 +5,10 @@ import Foundation
 ///
 /// **The spec is deliberately not vendored** — not in this package, and not in
 /// yours. A pinned copy is a second place for the format to drift, and a stale
-/// one lets a conformance gate pass against a format that has moved on; that
-/// failure is silent, which is the worst way for a gate to fail. So the files
-/// are read from a checkout of the spec repo, and a test that cannot find one
-/// **skips rather than fails**, so a single-repo clone still runs its suite.
+/// one lets a conformance gate pass, silently, against a format that has moved
+/// on. So the files are read from a checkout of the spec repo, and a test that
+/// cannot find one **skips rather than fails**, so a single-repo clone still
+/// runs its suite.
 ///
 /// Two places are looked at, in order:
 ///

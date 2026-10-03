@@ -9,7 +9,7 @@ import CoffeeJSONSchemaTesting
 /// Without this the conformance gate would pass vacuously: a validator that
 /// accepted everything would satisfy every test written against it.
 /// `CoffeeJSONSchemaTesting` is vended for other producers to gate themselves
-/// with, so this is the test that says it is worth having. Each case
+/// with, so its verdicts have to be the schema's. Each case
 /// below mirrors a fixture in the format's own corpus, where the canonical
 /// harness has already decided the verdict — so agreement here is agreement with
 /// a second implementation, not with this package's opinion of itself.
@@ -44,9 +44,9 @@ struct SchemaValidatorTests {
         // while the canonical harness rejects it — the gate passing on a document
         // the published schema refuses.
         ("point and window at once", #"{"coffeejson":"1.0","recipes":[{"title":"x","coffee":{"value":15,"min":14,"max":16,"unit":"gram"},"water":{"value":250,"unit":"gram"}}]}"#),
-        // The three keywords `localizations` introduced. Before they were
-        // implemented all three validated here and were rejected upstream — the
-        // same silent-gate failure as above.
+        // The three keywords `localizations` introduced. Unimplemented, all
+        // three validate here and are rejected upstream — the same silent-gate
+        // failure as above.
         ("localizations with no lang to override",
          #"{"coffeejson":"1.0","recipes":[{"title":"x","coffee":{"value":15,"unit":"gram"},"water":{"value":250,"unit":"gram"},"localizations":{"en":{"title":"X"}}}]}"#),
         ("a locale key that is not a BCP-47 tag",
@@ -71,7 +71,7 @@ struct SchemaValidatorTests {
         // The other side of the point-and-window rule: a window with no point is
         // the shape the format added, so `dependentSchemas` must not reject it.
         ("windowed dose, no point", #"{"coffeejson":"1.0","recipes":[{"title":"x","coffee":{"min":14,"max":16,"unit":"gram"},"water":{"value":250,"unit":"gram"}}]}"#),
-        // An unknown key rides through: the format's forward-compatibility
+        // An unknown key passes through: the format's forward-compatibility
         // contract, asserted from the validating side.
         ("an unmodelled key is tolerated", #"{"coffeejson":"1.0","recipes":[{"title":"x","coffee":{"value":15,"unit":"gram"},"water":{"value":250,"unit":"gram"},"x_future":{"cup_score":88}}]}"#),
         // The other side of the integer rule: a whole number written with a

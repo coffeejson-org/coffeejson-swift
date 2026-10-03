@@ -292,7 +292,7 @@ struct VocabularyTests {
     @Test("the open-ended fields have no closed set, so none is asserted here", .enabled(if: SchemaSource.isAvailable))
     func openEndedFieldsStayOpen() throws {
         // A `Known*` view over any of these would assert a set the format does
-        // not define, and would drop a producer's value on the floor.
+        // not define, and would lose a producer's value.
         for field in ["drying_method", "certifications", "varietals"] {
             #expect(SchemaSource.enumTokens(["$defs", "bean", "properties", field]) == nil)
         }

@@ -3,8 +3,8 @@ import Foundation
 /// A validated, canonical-units tasting produced by `Codec.decodeDocument`.
 ///
 /// Flat, like its siblings: the wire's nested `perceived` and `measured` objects
-/// become named scalars, because the nesting exists on the wire to mark the seam
-/// rather than to be navigated. The seam survives in the names.
+/// become named scalars. The nesting separates judgment from measurement, and
+/// the member names keep that split.
 public struct ImportedTasting: Equatable, Hashable, Sendable {
     /// Document-scoped identifier, verbatim as sent. A local label — and, as on
     /// ``ImportedBean``, deliberately not an `Identifiable` conformance: it is
@@ -45,9 +45,9 @@ public struct ImportedTasting: Equatable, Hashable, Sendable {
     ///     extraction yield % = (beverage mass × TDS %) ÷ dose
     ///
     /// The format does not carry this number: storing it beside the measurements
-    /// it comes from would give one quantity two homes that can drift apart. It
-    /// states the arithmetic instead, and both reference implementations do it
-    /// here, so two consumers cannot disagree about it privately.
+    /// it comes from would hold one quantity in two places that can disagree. It
+    /// states the arithmetic instead, and both reference implementations compute
+    /// it, so two consumers get the same number.
     ///
     /// The beverage mass is this tasting's own ``measuredYieldGrams`` when it has
     /// one and the referenced recipe's yield otherwise — the measurement of this

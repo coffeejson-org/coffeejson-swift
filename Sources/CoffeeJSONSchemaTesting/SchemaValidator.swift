@@ -13,12 +13,12 @@ import Foundation
 /// rules the format states — a decoder's coverage of the schema's keys only
 /// proves it can read them.
 ///
-/// It is not a JSON Schema library, and it refuses to look like one: a keyword
-/// in schema position that it does not implement is reported as an error on
-/// every document it appears in, rather than skipped. A subset that silently
-/// ignores what it does not know is a gate that quietly stops enforcing a rule
-/// the moment the schema gains one. ``unimplementedKeywords(in:)`` is the same
-/// check over a whole schema, including the branches no test document reaches.
+/// It is not a JSON Schema library. A keyword in schema position that it does
+/// not implement is reported as an error on every document it appears in,
+/// rather than skipped, because a subset that skipped unknown keywords would
+/// stop enforcing a rule the moment the schema gained one.
+/// ``unimplementedKeywords(in:)`` is the same check over a whole schema,
+/// including the branches no test document reaches.
 ///
 /// `format` is deliberately an annotation (the draft-2020-12 default), which is
 /// sufficient here: no fixture in the format's corpus is rejected on `format`
@@ -107,9 +107,8 @@ public struct SchemaValidator {
         guard let schema = schemaAny as? [String: Any] else { return [] }
         var errors: [String] = []
 
-        // A keyword this validator does not implement is an error, not a
-        // shrug: ignoring it would drop whatever rule it states while every
-        // test kept passing.
+        // A keyword this validator does not implement is an error. Ignoring it
+        // would drop whatever rule it states while every test kept passing.
         for keyword in schema.keys.sorted() where !Self.understoodKeywords.contains(keyword) {
             errors.append("\(path): schema keyword `\(keyword)` is not implemented by this validator")
         }
@@ -253,7 +252,8 @@ public struct SchemaValidator {
         case "number": return asNumber(value) != nil
         // A number with no fractional part, which is `4.0` as well as `4` — the
         // draft's rule, and the one the schema's `rating` rests on. Folding this
-        // into `number` accepted a 3.5-star rating the published schema refuses.
+        // into `number` would accept a 3.5-star rating the published schema
+        // refuses.
         case "integer": return asNumber(value).map { $0.truncatingRemainder(dividingBy: 1) == 0 } ?? false
         case "boolean": return isBoolean(value)
         case "null": return value is NSNull

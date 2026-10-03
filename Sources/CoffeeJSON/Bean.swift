@@ -69,7 +69,7 @@ public struct Bean: Codable, Sendable, Equatable {
     /// Every key this package models on a wire `bean` object — the counterpart of
     /// ``Recipe/WireKey``, since both entities can be imported, edited and
     /// re-shared. Public so a consumer can name wire keys without string
-    /// literals, and it *is* the type `Codable` synthesis reads.
+    /// literals. `Codable` synthesis reads this same type.
     public enum WireKey: String, CodingKey, CaseIterable, Sendable {
         case id, name, roaster, url, images, origin, process
         case dryingMethod = "drying_method"
@@ -168,11 +168,11 @@ public enum KnownPreferredExtraction: String, Sendable, Equatable, CaseIterable 
 
 /// The forms the spec defines a coffee may be sold in — a typed **view** over
 /// ``Bean/form``, never a gate on it. Read one with `init?(rawValue:)`: a token
-/// outside the set reads as `nil`, and ``other`` is a form a producer can write
-/// rather than a landing pad for the ones it cannot.
+/// outside the set reads as `nil`. It is never folded into ``other``, which is a
+/// form a producer writes.
 ///
-/// This says what the format defines, never what a product must offer: a
-/// consumer may reasonably decline to let a user pick `instant`.
+/// The set is what the format defines, not what a product must offer. A consumer
+/// may decline to let a user pick `instant`.
 public enum KnownBeanForm: String, Sendable, Equatable, CaseIterable {
     case bean
     case ground
@@ -184,10 +184,10 @@ public enum KnownBeanForm: String, Sendable, Equatable, CaseIterable {
 
 /// The post-harvest processes the spec defines — a typed **view** over
 /// ``Bean/process`` and ``OriginItem/process``, never a gate on them. Read one
-/// with `init?(rawValue:)`: a token outside the set reads as `nil`, and
-/// ``other`` is a process a producer can write rather than a landing pad for the
-/// ones it cannot. A consumer that wants every token in one category applies the
-/// spec's fallback itself, where the token is shown.
+/// with `init?(rawValue:)`: a token outside the set reads as `nil`. It is never
+/// folded into ``other``, which is a process a producer writes. A consumer that
+/// wants every token in one category applies the spec's fallback itself, where
+/// the token is shown.
 ///
 /// Both fields are list-valued, so a whole list reads as
 /// `bean.process?.map(KnownProcess.init(rawValue:))` — one entry per token,

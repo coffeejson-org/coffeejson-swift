@@ -54,8 +54,8 @@ struct UnitBridgeTests {
 
     @Test("a canonical unit comes back exactly as the author stated it")
     func canonicalUnitsAreUntouched() {
-        // Not a rounding quibble: a round trip through the dimension's base unit
-        // can hand back a figure the author did not write.
+        // A round trip through the dimension's base unit can return a figure
+        // the author did not write.
         #expect(Quantity(value: 18, unit: "gram").grams == 18)
         #expect(Quantity(value: 93.5, unit: "celsius").celsius == 93.5)
         #expect(Quantity(value: 9, unit: "bar").bar == 9)
@@ -64,9 +64,9 @@ struct UnitBridgeTests {
 
     @Test("a quantity reads in its own dimension and no other")
     func dimensionsDoNotCross() {
-        // Foundation would happily convert milliliters to grams through base
-        // units and return a number. The format defines no such conversion, so
-        // neither does this.
+        // Foundation converts milliliters to grams through base units and
+        // returns a number. The format defines no such conversion, so neither
+        // does this.
         #expect(Quantity(value: 250, unit: "milliliter").grams == nil)
         #expect(Quantity(value: 250, unit: "gram").milliliters == nil)
         #expect(Quantity(value: 250, unit: "gram").celsius == nil)

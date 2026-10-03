@@ -73,7 +73,8 @@ struct GearTests {
     @Test("a known id takes the registry's label over the producer's own")
     func registryLabelWinsForAKnownId() throws {
         // Two corpus documents state a label beside a known id. The id is the wire
-        // form and the label is the edge, so the consumer's own name wins.
+        // form and the label is what a person reads, so the consumer's own name
+        // wins.
         let r = try decodeRecipe(#"""
         {"coffeejson":"1.1","recipes":[{"title":"x","coffee":{"value":13,"unit":"gram"},"water":{"value":225,"unit":"gram"},
           "brewer":{"id":"hario-v60","variant":"01","label":"ドリッパー01（V60）"}}]}

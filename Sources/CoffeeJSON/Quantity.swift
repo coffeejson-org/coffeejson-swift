@@ -131,8 +131,8 @@ public struct Quantity: Codable, Equatable, Sendable, Hashable {
     public var minBar: Double? { asBar(min) }
     public var maxBar: Double? { asBar(max) }
 
-    /// Canonical pressure. One unit is defined, so this converts nothing today
-    /// and states where a second one would arrive.
+    /// Canonical pressure. One unit is defined, so this converts nothing today.
+    /// A second unit would convert here.
     private func asBar(_ n: Double?) -> Double? {
         guard let n, let known = KnownPressureUnit(rawValue: unit) else { return nil }
         guard known != .bar else { return n }   // canonical already; see ``asGrams``

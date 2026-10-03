@@ -7,7 +7,7 @@ import Foundation
 /// wherever it is read. A `Date` cannot say that. It is an instant, so a
 /// projection that produced one would have to pick a midnight in some zone, and
 /// a reader west of it renders the day before — the roaster's date, off by one,
-/// wearing the roaster's authority.
+/// and still attributed to the roaster.
 ///
 /// So this carries the day and stops. A consumer that needs an instant asks for
 /// one explicitly with its own calendar (``date(in:)``), and a consumer that
@@ -42,11 +42,11 @@ public struct CalendarDay: Equatable, Hashable, Sendable, Comparable {
     /// stated there: `Calendar.date(from:)` *normalizes* out-of-range components
     /// instead of refusing them, so `2026-13-45` would read as 2027-02-14 and
     /// `2026-02-31` as 2026-03-03. A roast date is read as coffee freshness, and
-    /// a date two months out is a wrong claim wearing the roaster's authority.
+    /// a date two months out is a wrong claim attributed to the roaster.
     /// Absent is honest.
     public init?(iso8601 string: String) {
         // ASCII positions, so the UTF-8 view is the right unit: `Character`
-        // would let a combining mark ride along inside a "digit".
+        // would accept a digit with a combining mark attached.
         let bytes = Array(string.utf8)
         guard bytes.count == 10,
               bytes[4] == UInt8(ascii: "-"), bytes[7] == UInt8(ascii: "-"),

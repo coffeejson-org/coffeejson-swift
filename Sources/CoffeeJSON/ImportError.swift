@@ -2,9 +2,8 @@ import Foundation
 
 /// Why a CoffeeJSON document could not be imported.
 ///
-/// Three layers, because a reader that cannot tell them apart cannot say
-/// anything useful. Retrying helps for a transport fault and never for the other
-/// two; only validation can name what to fix.
+/// Three layers, because the remedy differs. Retrying helps for a transport
+/// fault and never for the other two; only validation can name what to fix.
 ///
 /// Representable-range bounds are deliberately absent. A value outside what a
 /// *consumer* can store is that consumer's policy and its own error to declare;
@@ -16,13 +15,13 @@ public enum ImportError: Error, Equatable, Sendable {
     case decode(Decode)
     /// A document decoded, and then failed one of the format's own rules — a
     /// fault *in* a document rather than a verdict on the format, which is why
-    /// it names a field instead of indicting the whole thing.
+    /// it names a field.
     case validation(Validation)
 
     // The `Transport` and `Decode` case names are the format's published
     // scan-vector corpus, in the order a decode meets them, so an implementation
     // in any language runs that corpus and reports the same outcomes. Renaming
-    // one here without renaming it there puts two dialects on one operation.
+    // one here without renaming it there gives one outcome two names.
 
     /// The failure's name in the format's shared vocabulary — the same twelve
     /// tokens `@coffeejson/core` vends as `DECODE_ERROR_KINDS`, so a report, a
@@ -52,8 +51,7 @@ public enum ImportError: Error, Equatable, Sendable {
 
     /// The names ``ImportError/kind`` reports, in the order a decode meets them.
     /// A raw value is the format's token and is pinned by the shared
-    /// scan-vector corpus; renaming one here alone puts two dialects on one
-    /// operation.
+    /// scan-vector corpus; renaming one here alone gives one outcome two names.
     public enum Kind: String, Sendable, CaseIterable {
         case notAURL = "not_a_url"
         case notHTTP = "not_http"

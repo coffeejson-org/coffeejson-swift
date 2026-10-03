@@ -221,7 +221,7 @@ struct DecodeDocumentTests {
         let recipe = try #require(try Codec.decodeDocument(json).recipes.first)
         let raw = try #require(recipe.rawJSON)
         let obj = try #require(try JSONSerialization.jsonObject(with: raw) as? [String: Any])
-        #expect(obj["basket"] != nil)                 // survived even though Recipe has no `basket`
+        #expect(obj["basket"] != nil)                 // the raw slice carries it
         #expect((obj["title"] as? String) == "Espresso")
     }
 
@@ -239,9 +239,9 @@ struct DecodeDocumentTests {
     }
 
     // `decodeDocument` catches `DecodingError` and maps it onto named cases.
-    // The two single-object readers never got the same treatment, so a stored
-    // payload that failed to parse surfaced as a raw Foundation error — which a
-    // caller matching on `ImportError` cannot see at all.
+    // The two single-object readers must do the same for a stored payload that
+    // fails to parse — a raw Foundation error is one a caller matching on
+    // `ImportError` cannot see at all.
 
     @Test("importedRecipe(from:) reports non-JSON in this package's vocabulary")
     func importedRecipeFromDataRejectsNonJSON() {

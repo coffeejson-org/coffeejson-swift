@@ -5,7 +5,7 @@ import Foundation
 /// because a tasting evaluates something the document must also carry
 /// (<https://coffeejson.org/docs/spec/05-tasting.md>).
 ///
-/// The shape says that an **impression** and a **measurement** are different
+/// The shape keeps an **impression** apart from a **measurement**, two different
 /// kinds of statement about one cup: `rating`, `perceived` and `descriptors` are
 /// one person's opinion on one occasion; `measured` is what an instrument read,
 /// which anyone with the same instrument reproduces. A consumer must never
@@ -96,8 +96,8 @@ public struct PerceivedAxes: Codable, Sendable, Equatable, Hashable {
 /// own member so no consumer can render it as an impression.
 ///
 /// Extraction yield is deliberately **not** carried: it derives from these two
-/// and the recipe's dose, and storing it as well would give one quantity two
-/// homes that can disagree. ``ImportedTasting/extractionYieldPercent`` computes
+/// and the recipe's dose, and storing it as well would hold one quantity in two
+/// places that can disagree. ``ImportedTasting/extractionYieldPercent`` computes
 /// it instead.
 public struct MeasuredCup: Codable, Sendable, Equatable, Hashable {
     /// Total dissolved solids, percent by mass, off a refractometer. Filter

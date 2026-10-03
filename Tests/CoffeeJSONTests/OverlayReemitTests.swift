@@ -2,7 +2,7 @@ import Testing
 import Foundation
 @testable import CoffeeJSON
 
-/// The re-emit half of carry-raw, now a package primitive: encode a document but
+/// The re-emit half of carry-raw, a package primitive: encode a document but
 /// overlay each recipe's typed values onto a carried verbatim raw. Owned keys are
 /// authoritative from the typed recipe (present wins, absent strips); every other
 /// raw key — unknown and future fields included — passes through verbatim.
@@ -214,9 +214,9 @@ struct OverlayReemitTests {
     @Test("an unowned recipe id is written out in NFC, so a tasting that names it still resolves")
     func unownedRecipeIdIsNormalized() throws {
         // The raw's `id` is decomposed and the overlay does not own `id`, so it
-        // rides the raw untouched — while the tasting's `recipe_ref` goes down the
-        // typed path and is normalized. Without a normalization on the merged
-        // element the two ends disagree and the link is silently lost.
+        // comes from the raw untouched — while the tasting's `recipe_ref` takes
+        // the typed path and is normalized. Without a normalization on the
+        // merged element the two ends disagree and the link is silently lost.
         let decomposed = "cafe\u{0301}"
         let raw = Data("""
         {"id":"cafe\\u0301","title":"V60","coffee":{"value":15,"unit":"gram"},
@@ -232,8 +232,8 @@ struct OverlayReemitTests {
 
         let round = try Codec.decodeDocument(data)
         #expect(round.associatedRecipe(forTastingAt: 0)?.title == "V60")
-        // The unowned key still rides the raw: normalization decides a form, never
-        // which value survives.
+        // The unowned key still comes from the raw: normalization decides a form,
+        // never which value survives.
         #expect(try firstRecipeObject(data)["roaster_tip"] as? String == "drink soon")
     }
 }

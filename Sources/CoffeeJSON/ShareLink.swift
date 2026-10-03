@@ -7,7 +7,7 @@ import Foundation
 ///     https://<host>/r?d=<base64url( utf8( CoffeeJSON-document-JSON ) )>
 ///     myapp://import?d=<base64url( … )>             // custom-scheme handoff
 ///
-/// The payload rides in the `d` **query** item, not a `#fragment`: messaging
+/// The payload is in the `d` **query** item, not a `#fragment`: messaging
 /// linkifiers keep the query and drop a trailing fragment, leaving it
 /// un-tappable. The trade-off is that the payload is visible to the `/r` host on
 /// a web-fallback open, accepted so the host can render a preview card; an
@@ -23,7 +23,7 @@ import Foundation
 ///
 /// The `for:` label of ``shareURL(for:scheme:host:path:)`` is one consumers
 /// extend with overloads on their own types, so another `for:` overload here is
-/// a source break to price rather than an addition.
+/// a source break for them, not a plain addition.
 public enum ShareLink {
     /// Hard cap on the payload, in **decoded** bytes — the transport contract
     /// (<https://coffeejson.org/docs/transport.md>: "8192 bytes (decoded)").
@@ -63,8 +63,8 @@ public enum ShareLink {
     /// it. The format's scan-vector corpus pins this case by name.
     ///
     /// Any host is accepted: a share link is self-contained, so refusing one for
-    /// arriving on someone else's domain would make the format a walled garden,
-    /// and the host is safe to ignore because nothing is trusted to it.
+    /// arriving on someone else's domain would tie the format to one domain, and
+    /// the host is safe to ignore because nothing is trusted to it.
     public static func importDocument(fromScanned scanned: String) throws -> ImportedDocument {
         guard let url = URL(string: scanned), url.scheme != nil else {
             throw ImportError.transport(.notAURL)
@@ -211,7 +211,7 @@ public enum ShareLink {
     /// Decompress a zlib stream, refusing to produce more than
     /// ``maxPayloadBytes``.
     ///
-    /// Apple's Compression framework speaks raw DEFLATE and knows nothing of the
+    /// Apple's Compression framework decodes raw DEFLATE and does not read the
     /// zlib frame, so the 2-byte header and the trailing big-endian Adler-32 are
     /// handled here. The checksum is not optional: damage that leaves the deflate
     /// data intact — a mangled tail — is invisible without it.

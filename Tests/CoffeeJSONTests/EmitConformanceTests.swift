@@ -5,8 +5,8 @@ import CoffeeJSONSchemaTesting
 
 /// Does what this package encodes conform to the published schema?
 ///
-/// The question a reference implementation exists to answer, and the one nothing
-/// here could answer before. `SchemaCoverageTests` proves the typed layer can
+/// The question a reference implementation exists to answer.
+/// `SchemaCoverageTests` proves the typed layer can
 /// *read* every key the schema declares; these tests read back a byte this
 /// package *writes* and hold it against the format's own rules.
 ///
@@ -26,7 +26,7 @@ struct EmitConformanceTests {
 
     /// A document exercising the breadth of what the typed layer can state:
     /// both bases, a window, a bean with an origin and credits, a tasting, and
-    /// the localizations whose keywords the validator gained last.
+    /// localizations.
     private func richDocument() -> Document {
         Document(
             version: Codec.currentVersion,

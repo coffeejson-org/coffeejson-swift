@@ -135,7 +135,7 @@ struct BeanOverlayTests {
 
     // The bean↔recipe reference matches on bytes, so `Codec.encode` emits `id`
     // and `bean_ref` in NFC. The overlay path copies only *owned* keys onto the
-    // carried raw, so an unowned linking key would ride out in its producer's
+    // carried raw, so an unowned linking key would be emitted in its producer's
     // form — one side NFC, the other decomposed, and a document that arrived
     // linked leaves unlinked with nothing thrown.
 
@@ -152,7 +152,8 @@ struct BeanOverlayTests {
 
         // The recipe overlay does NOT own `bean_ref`, and `beanOverlays` is left
         // at its default — so the bean takes the typed, normalizing path while
-        // the recipe's reference rides the raw. That is the default configuration.
+        // the recipe's reference comes from the raw. That is the default
+        // configuration.
         let raw = Data(#"""
         {"title":"raw","coffee":{"value":15,"unit":"gram"},"water":{"value":250,"unit":"gram"},
          "bean_ref":"\#(decomposed)"}
@@ -178,7 +179,7 @@ struct BeanOverlayTests {
 
         // The other direction: the recipe overlay owns `bean_ref` (so the typed,
         // normalized value crosses over) while the bean overlay does not own
-        // `id` (so the raw's decomposed id rides through).
+        // `id` (so the raw's decomposed id passes through).
         let recipeRaw = Data(#"""
         {"title":"raw","coffee":{"value":15,"unit":"gram"},"water":{"value":250,"unit":"gram"}}
         """#.utf8)
@@ -196,8 +197,8 @@ struct BeanOverlayTests {
         #expect(Array(try #require(round.beans[0].id).utf8).elementsEqual(Array(precomposed.utf8)))
         #expect(Array(try #require(round.recipes[0].beanRef).utf8).elementsEqual(Array(precomposed.utf8)))
         #expect(round.associatedBean(forRecipeAt: 0)?.name == "Café lot")
-        // The unowned raw key still rides through untouched — normalization is
-        // not license to rewrite anything else.
+        // The unowned raw key still passes through untouched — normalization
+        // rewrites nothing else.
         let bean = try firstBeanObject(data)
         #expect((bean["rest_days"] as? [String: Any])?["min"] as? Double == 14)
     }

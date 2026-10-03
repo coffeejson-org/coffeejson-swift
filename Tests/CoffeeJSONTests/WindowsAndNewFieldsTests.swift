@@ -2,10 +2,10 @@ import Testing
 import Foundation
 @testable import CoffeeJSON
 
-/// The wire shapes the format gained when measurements learned to state a
-/// window and origins learned to credit more than one party. Every JSON body
-/// here is taken from a real transcription in the public corpus, because the
-/// point of these types is to carry what publishers actually publish.
+/// Windowed measurements, origins that credit more than one party, and the
+/// fields beside them. Every JSON body here is taken from a real transcription
+/// in the public corpus, because these types exist to carry what publishers
+/// actually publish.
 @Suite("CoffeeJSON windows and the new fields")
 struct WindowsAndNewFieldsTests {
 
@@ -22,7 +22,7 @@ struct WindowsAndNewFieldsTests {
 
         #expect(coffee.isWindow)
         #expect(coffee.hasMagnitude)
-        // The single-value accessor refuses to invent a point.
+        // The single-value accessor returns no point for a window.
         #expect(coffee.grams == nil)
         #expect(coffee.minGrams == 18.5)
         #expect(coffee.maxGrams == 19)
@@ -178,7 +178,7 @@ struct WindowsAndNewFieldsTests {
     @Test("a compound process carries every part the roaster named")
     func compoundProcess() throws {
         // PHILOCOFFEA state "Double Anaerobic Honey" — every part is in the
-        // vocabulary, and before the set only one of them fitted.
+        // vocabulary, and a single-valued `process` could carry only one.
         let json = #"""
         {"coffeejson":"1.0","beans":[{"name":"La Mina","roaster":{"name":"PHILOCOFFEA"},
           "url":"https://philocoffea.com","process":["anaerobic","honey"]}]}
@@ -334,8 +334,8 @@ struct WindowsAndNewFieldsTests {
 
     @Test("ice with no stated amount still marks the recipe iced")
     func unquantifiedIce() throws {
-        // The whole point of making amount optional: a required quantity was
-        // taking a semantic flag down with it.
+        // Why `amount` is optional: a required quantity would drop the iced
+        // marker along with it.
         let json = #"""
         {"coffeejson":"1.0","recipes":[{"title":"Iced 4:6","coffee":{"value":20,"unit":"gram"},
           "water":{"value":300,"unit":"gram"},"additions":[{"type":"ice"}]}]}

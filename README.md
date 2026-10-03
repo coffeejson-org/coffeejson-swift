@@ -14,20 +14,18 @@ Spec: the CoffeeJSON v1.1 specification at https://coffeejson.org
 
 iOS 18 · watchOS 11 · macOS 13. The app-platform floors are high on purpose,
 and the reason is maintainer capacity, not API need. Nothing in the code
-requires iOS 18. Supporting and testing many OS versions is real, ongoing work,
-and this package chooses a small, honestly tested matrix over a broad, nominal
-one. If the floor is what blocks your adoption, open an issue: widening it is a
-conversation, not a rewrite.
+requires iOS 18. This package tests a small matrix rather than claiming a broad
+one. If the floor blocks your adoption, open an issue. Widening it needs no
+rewrite.
 
 The toolchain floor is `swift-tools-version: 6.0` — Xcode 16 or later.
 
 Apple platforms only: this package does not build on Linux. The share-link
 parser reads a compressed payload as well as a plain one, and the decompression
 uses Apple's `Compression` framework. Reading both forms is a permanent
-contract, so a build with that path removed is not on offer. A build where a
-link minted by another implementation silently fails to open is worse than a
-platform this package does not claim. That is a position rather than a verdict.
-If you want this on the server, say so and we will talk about what that takes.
+contract, so a build with that path removed is not on offer: a link minted by
+another implementation would silently fail to open. If you want this on the
+server, open an issue.
 
 ## Installation
 
@@ -91,10 +89,10 @@ covers every credit the schema defines — a recipe's `author`, a bean's
 `roaster`, an origin item's `producers` — so a consumer renders all three with
 one code path.
 
-Read that list as of the commit you are holding, not as a promise about every
-version to come. Nothing is lost in the meantime: an unknown field is ignored on
-decode, per the spec's forward-compatibility contract, and a recipe's and a
-coffee's verbatim bytes ride a `rawJSON` property (`ImportedRecipe.rawJSON`,
+That list is true of the commit you hold, not a promise about later versions. A
+field it does not name is not lost: an unknown field is ignored on decode, per
+the spec's forward-compatibility contract, and a recipe's and a coffee's
+verbatim bytes are carried in `rawJSON` (`ImportedRecipe.rawJSON`,
 `ImportedBean.rawJSON`), so a consumer can round-trip fields the typed layer
 does not model. A tasting has none: nothing re-emits one.
 
@@ -111,8 +109,8 @@ CalendarDay(pickedDate, in: .current)       // the inverse: which day that insta
 CalendarDay(year: 2026, month: 6, day: 20)  // failable, on the same rule as the wire spelling
 ```
 
-Either crossing is the consumer's, with the consumer's calendar, and the
-calendar is a parameter both ways because it is what decides the answer. A day
+The consumer makes either conversion with its own calendar. The calendar is a
+parameter both ways because it decides which day an instant is. A day
 the calendar does not have — `2026-02-31`, `2026-13-45` — reads as absent rather
 than as the date Foundation would normalize it into.
 
@@ -182,8 +180,8 @@ report a token the producer did not write. Where the spec states a per-field
 *fallback*, the consumer applies it at the point of display, over the wire field
 itself.
 
-An **absent** field is a different question, and where the format answers it the
-answer is vended here rather than left to each reader: `KnownStepKind.whenUnstated`
+An **absent** field is not an unrecognized one. Where the format defines what
+absent means, this package vends the answer: `KnownStepKind.whenUnstated`
 is `.pour` and `QuantityBasis.whenUnstated` is `.water`, both from the schema's
 own `default`. `drying_method`, `certifications` and `varietals` get no view at
 all, because the schema closes no set for them.
@@ -245,7 +243,7 @@ struct StoredRecipe: RecipeConvertible {
 
     var wireRecipe: Recipe { Recipe(title: title, coffee: .grams(grams), water: .grams(250)) }
     var carriedRecipeJSON: Data? { rawJSON }
-    // Per instance: a row the user never edited owns nothing and rides its raw.
+    // Per instance: a row the user never edited owns nothing and emits its raw.
     var ownedRecipeKeys: Set<Recipe.WireKey> { isEditable ? [.title, .coffee] : [] }
 }
 
@@ -301,8 +299,8 @@ So the package ships a second library product, **`CoffeeJSONSchemaTesting`**,
 and runs every emit path through it: the typed encoder, the re-emit, and a built
 share link's payload. It holds a dependency-free draft-2020-12 **subset**
 validator — exactly the keywords this schema uses — and a keyword it does not
-implement is **an error, never a shrug**, because silently ignoring one is how a
-rule enters the format and is enforced by nobody.
+implement is **an error, never skipped**, because a skipped keyword is a rule
+the schema states and nothing enforces.
 
 **It is for test targets only** — never link it into a shipping target:
 
@@ -361,8 +359,8 @@ owns it**: a `name` declared by some other type does not count. It reports a
 CI reads the spec at a **pinned commit** — the `ref:` in
 `.github/workflows/ci.yml`, one per job. To adopt a newer format, move both to
 the spec commit you are adopting in the same commit that carries whatever it
-asks of this code; an unpinned spec would instead let an upstream change redden
-a tree nobody touched.
+asks of this code; an unpinned spec would instead let an upstream change fail a
+tree nobody touched.
 
 Test fixtures and samples name real roasters, recipe authors, producers and farms, alongside
 their published pages, as attribution. They follow the format corpus's terms: a
@@ -380,6 +378,10 @@ your own `Package.swift`:
 
 In Xcode, choose **File > Add Package Dependencies > Add Local**. Then select the
 `coffeejson-swift` folder.
+
+## Changes
+
+[CHANGELOG.md](CHANGELOG.md) lists what each release changed.
 
 ## License
 

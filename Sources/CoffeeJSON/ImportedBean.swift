@@ -10,7 +10,7 @@ public struct ImportedBean: Equatable, Hashable, Sendable {
     /// Document-scoped identifier, verbatim as sent — the target of a recipe's
     /// `bean_ref`. A local label, never an identity across documents.
     ///
-    /// Which is why this type deliberately does **not** conform to
+    /// So this type deliberately does **not** conform to
     /// `Identifiable`. The label is optional, it may repeat inside one document
     /// — ``ImportedDocument/associatedBean(forRecipeAt:)`` treats a repeated one
     /// as unresolvable rather than picking a winner — and it means nothing

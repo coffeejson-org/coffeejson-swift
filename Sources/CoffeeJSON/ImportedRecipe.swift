@@ -92,7 +92,7 @@ public struct ImportedRecipe: Equatable, Hashable, Sendable {
     /// Beverage mass in the cup, canonical grams — set on a yield-basis recipe;
     /// a water-basis recipe may still carry it when the sender measured yield.
     public var yieldGrams: Double?
-    /// Espresso-style, and canonical bar.
+    /// For espresso-style brews, in canonical bar.
     public var pressureBar: Double?
     public var preinfusionSeconds: Double?
     /// Which quantity this recipe is stated in terms of.
@@ -245,10 +245,10 @@ public struct ImportedPourStep: Equatable, Hashable, Sendable {
 /// treatment *read-only*: a consumer shows it, and must never fail on a kind it
 /// does not implement.
 ///
-/// Carried member by member rather than rendered to a line, because rendering is
-/// where the content goes: a `press` or a `wait` carries a duration *because* it
-/// moves no water, and `kind` and `at_s` are a token to localize and a cue to
-/// time rather than words to splice into English here.
+/// Carried member by member rather than rendered to a line, because rendering
+/// here would lose content: a `press` or a `wait` carries a duration *because*
+/// it moves no water, `kind` is a token a consumer localizes, and `at_s` is a
+/// cue it times.
 public struct ImportedReadOnlyStep: Equatable, Hashable, Sendable {
     /// The wire `kind`, verbatim. An unrecognized kind is carried, never folded
     /// into a catch-all.

@@ -12,7 +12,7 @@ private struct ColumnarRecipe: RecipeConvertible {
     var waterGrams: Double
     var beanRef: String?
     var carriedRecipeJSON: Data?
-    /// `true` for a row imported and never edited: it rides its raw whole.
+    /// `true` for a row imported and never edited: it emits its raw whole.
     var isReadOnly: Bool = false
 
     var wireRecipe: Recipe {
@@ -238,9 +238,8 @@ struct ConvertibleTests {
 
     @Test("the comparison can fail — a different owned set produces a different document")
     func theComparisonBites() throws {
-        // A suite comparing two paths that are supposed to agree is the easiest
-        // possible way to write a test that always passes. This is the assertion
-        // that says it does not.
+        // A suite comparing two paths that are supposed to agree can pass on any
+        // input. This assertion proves the comparison can fail.
         let model = ColumnarRecipe(
             title: "Fresh", coffeeGrams: 15, waterGrams: 250, beanRef: nil,
             carriedRecipeJSON: rawRecipe)

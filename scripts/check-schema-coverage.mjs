@@ -91,7 +91,7 @@ const READS = {
     const b = body(source, new RegExp(`export (?:interface|type) ${name}\\b`));
     return !!b && new RegExp(`(^|[\\s{;])${key}\\??\\s*:`, "m").test(b);
   },
-  // `public` is load-bearing, not decoration: every wire property is public
+  // `public` is required in the pattern: every wire property is public
   // and no local binding is, so a `let name` inside a custom `init(from:)`
   // cannot count as the type declaring `name`.
   swift: (source, name, key) => {
@@ -142,8 +142,8 @@ export function coverageFindings(schema, sources) {
 //   node scripts/check-schema-coverage.mjs [path-to-the-spec-repo]
 //
 // Exit 0 = this package names every key the schema declares · 1 = a gap · 2 =
-// could not run. The schema is not vendored here on purpose: a copy is a copy,
-// and a stale one would let this check pass against a format that has moved on.
+// could not run. The schema is not vendored here on purpose: a stale copy
+// would let this check pass against a format that has moved on.
 // The spec repo is public (github.com/coffeejson-org/coffeejson) — clone it
 // beside this one, or let CI check it out.
 import { readFileSync, readdirSync, existsSync } from "node:fs";

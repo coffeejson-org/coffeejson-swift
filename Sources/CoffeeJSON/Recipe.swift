@@ -12,8 +12,8 @@ public struct Recipe: Codable, Sendable, Equatable {
     public var id: String?
     public var title: String?
     /// How the coffee is brewed — the closed vocabulary ``KnownBrewMethod``
-    /// names, as a free string so an unrecognized token round-trips. Descriptive:
-    /// ``basis`` is the structural switch a consumer keys on.
+    /// names, as a free string so an unrecognized token round-trips. Descriptive
+    /// only. A consumer keys on ``basis``.
     public var method: String?
     /// The structural discriminator (`"water"` | `"yield"`), kept as the raw wire
     /// string; `Codec` resolves it into a ``QuantityBasis``.
@@ -25,7 +25,7 @@ public struct Recipe: Codable, Sendable, Equatable {
     public var yield: Quantity?
     public var ratio: Double?
     public var waterTemp: Quantity?
-    /// Espresso-style, and canonical bar.
+    /// For espresso-style brews, in canonical bar.
     public var pressure: Quantity?
     public var preinfusionSeconds: Double?
     public var grind: Grind?
@@ -65,9 +65,8 @@ public struct Recipe: Codable, Sendable, Equatable {
     public var recommended: Bool?
 
     /// Every key this package models on a wire `recipe` object. Public so a
-    /// consumer can name wire keys without string literals, and it *is* the type
-    /// `Codable` synthesis reads, so the two cannot describe different key
-    /// sets.
+    /// consumer can name wire keys without string literals. `Codable` synthesis
+    /// reads this same type, so the two cannot name different key sets.
     public enum WireKey: String, CodingKey, CaseIterable, Sendable {
         case id, title, method, basis, brewer, coffee, water, yield, ratio
         case waterTemp = "water_temp"
@@ -148,12 +147,12 @@ public struct Recipe: Codable, Sendable, Equatable {
 
 /// The brew methods the spec defines — a typed **view** over ``Recipe/method``,
 /// never a gate on it. Read one with `init?(rawValue:)`: a token outside the set
-/// reads as `nil`, and ``other`` is a method a producer can write rather than a
-/// landing pad for the ones it cannot.
+/// reads as `nil`. It is never folded into ``other``, which is a method a
+/// producer writes.
 ///
-/// This says what the format defines, never what a product must offer: a
-/// consumer is free to present a subset, and the localized name for each token
-/// is its own — this package ships no resources.
+/// The set is what the format defines, not what a product must offer. A consumer
+/// may present a subset, and it supplies the localized name for each token —
+/// this package ships no resources.
 public enum KnownBrewMethod: String, Sendable, Equatable, CaseIterable {
     case pourOver = "pour_over"
     case immersion
@@ -237,10 +236,9 @@ public struct Filter: Codable, Sendable, Equatable, Hashable {
 
 /// The filter materials the spec defines — a typed **view** over
 /// ``Filter/material``, never a gate on it. Read one with `init?(rawValue:)`: a
-/// token outside the set reads as `nil`, and ``other`` is a material a producer
-/// can write rather than a landing pad for the ones it cannot. A consumer that
-/// wants every token in one category applies the spec's fallback itself, where
-/// the token is shown.
+/// token outside the set reads as `nil`. It is never folded into ``other``,
+/// which is a material a producer writes. A consumer that wants every token in
+/// one category applies the spec's fallback itself, where the token is shown.
 public enum KnownFilterMaterial: String, Sendable, Equatable, CaseIterable {
     case paper
     case metal
@@ -342,11 +340,11 @@ public struct Step: Codable, Sendable, Equatable {
 
 /// The step kinds the spec defines — a typed **view** over ``Step/kind``, never
 /// a gate on it. Read one with `init?(rawValue:)`: a token outside the set reads
-/// as `nil`, and ``other`` is a kind an author can write rather than a landing
-/// pad for the ones this set has no id for.
+/// as `nil`. It is never folded into ``other``, which is a kind an author
+/// writes.
 ///
-/// An **absent** kind is a different question from an unrecognized one, and the
-/// format answers it: see ``whenUnstated``.
+/// An **absent** kind is not an unrecognized one. The format defines what it
+/// means, which is ``whenUnstated``.
 public enum KnownStepKind: String, Sendable, Equatable, CaseIterable {
     case pour
     case bloom
@@ -369,9 +367,9 @@ public enum KnownStepKind: String, Sendable, Equatable, CaseIterable {
     /// vended here so every reader applies the same one.
     ///
     /// A default, never a fold. ``Step/kind`` stays an optional free string, so
-    /// the two cases stay distinguishable: an absent field is this value, and a
-    /// present one goes through `init?(rawValue:)`, where `nil` still means
-    /// *outside the set* and the sender's own word is still on the wire.
+    /// an absent field (this value) stays distinguishable from a present one
+    /// outside the set (`nil` from `init?(rawValue:)`, with the sender's own
+    /// word still on the wire).
     public static let whenUnstated: KnownStepKind = .pour
 }
 
@@ -407,11 +405,10 @@ public struct RecipeLocalization: Codable, Sendable, Equatable {
     /// This localization's step wording aligned to `baseSteps`, or `nil` when the
     /// two disagree on length.
     ///
-    /// The spec makes length equality a hard condition and a mismatch a
-    /// whole-array discard, because misalignment is the failure that matters: an
-    /// untranslated step is merely unhelpful, while step 3's instruction shown
-    /// against step 2's pour is confidently wrong. Returning `nil` rather than a
-    /// best-effort zip makes that non-negotiable at the call site.
+    /// The spec requires equal lengths and discards the whole array on a
+    /// mismatch. An untranslated step is only unhelpful, while step 3's
+    /// instruction shown against step 2's pour is wrong, so this returns `nil`
+    /// and never a partial zip.
     public func steps(pairedWith baseSteps: [Step]?) -> [StepLocalization]? {
         guard let steps, steps.count == (baseSteps?.count ?? 0) else { return nil }
         return steps

@@ -3,12 +3,12 @@
 // has to render one.
 //
 // A document naming registered gear carries no display string: the id is the wire
-// form and the label is the edge, so a consumer that cannot resolve the id has
-// nothing to show but the slug. This package is a reference consumer, so it ships
-// the registry's own neutral labels. A consumer with localized strings passes its
-// own map to `Gear.displayLabel(using:)`.
+// form and the label is what a person reads, so a consumer that cannot resolve the
+// id has nothing to show but the slug. This package is a reference consumer, so it
+// ships the registry's own neutral labels. A consumer with localized strings passes
+// its own map to `Gear.displayLabel(using:)`.
 //
-// Aliases resolve to the same label as their canonical id, which is what an alias is.
+// Aliases resolve to the same label as their canonical id.
 //
 // Usage: node scripts/gen-gear-labels.mjs [path to a coffeejson checkout]
 import { readFileSync, writeFileSync } from "node:fs";

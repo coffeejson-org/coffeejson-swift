@@ -21,14 +21,14 @@ public protocol RecipeConvertible {
     var carriedRecipeJSON: Data? { get }
 
     /// The wire keys ``wireRecipe`` is authoritative for: present wins over the
-    /// raw, absent strips it. Everything else rides the raw verbatim.
+    /// raw, absent strips it. Everything else comes from the raw verbatim.
     ///
     /// **Per instance, deliberately.** A model varies its policy by value and
     /// this package must not know why — a read-only import owns nothing and
-    /// rides its raw whole, an edited row owns its column set, a consumer that
+    /// emits its raw whole, an edited row owns its column set, a consumer that
     /// re-links on share may always own `bean_ref`. A static answer would force
     /// one policy per type and push the exception back into the hand-assembly
-    /// this protocol exists to delete.
+    /// this protocol replaces.
     var ownedRecipeKeys: Set<Recipe.WireKey> { get }
 }
 
@@ -81,9 +81,9 @@ extension Codec {
     /// The emitted version is always ``currentVersion``, so there is no version
     /// parameter to pass: an emit states what *this* producer wrote.
     ///
-    /// `tastings` ride **typed-only**, which is parity rather than a compromise:
-    /// the primitive has no tasting overlay either. They are carried here because
-    /// the format forbids a tastings-only document — a consumer with tastings
+    /// `tastings` are emitted **typed-only**, which is parity rather than a
+    /// compromise: the primitive has no tasting overlay either. They are carried
+    /// here because the format forbids a tastings-only document — a consumer with tastings
     /// always has beans or recipes too, so an entry point that could not carry
     /// them would send that consumer back to the primitive for its whole
     /// document. If tasting fidelity on re-emit is ever needed, the primitive

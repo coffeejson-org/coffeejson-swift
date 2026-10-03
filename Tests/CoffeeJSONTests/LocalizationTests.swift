@@ -54,8 +54,8 @@ struct LocalizationTests {
     @Test("a length mismatch discards the whole step overlay, in both directions")
     func lengthMismatchDiscardsOverlay() {
         // The failure this guards is misalignment, not absence: showing step 3's
-        // instruction against step 2's pour is confidently wrong, while showing
-        // no translation is merely unhelpful. So a short overlay is not zipped
+        // instruction against step 2's pour is wrong, while showing no
+        // translation is only unhelpful. So a short overlay is not zipped
         // to its prefix, and a long one is not truncated.
         let base = [Step(atSeconds: 0), Step(atSeconds: 45), Step(atSeconds: 90)]
         let short = RecipeLocalization(steps: [StepLocalization(instruction: "first pour")])

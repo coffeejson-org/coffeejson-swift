@@ -2,12 +2,10 @@ import Testing
 import Foundation
 import CoffeeJSONSchemaTesting
 
-/// The gate's blind spot, made loud.
-///
 /// ``SchemaValidator`` implements a *subset* of JSON Schema. It reports a
 /// keyword it does not implement wherever a document reaches one, but a document
 /// only reaches the branches it exercises: a rule stated in a branch nothing
-/// tests would go unenforced with nothing anywhere red.
+/// tests would go unenforced with no test failing.
 ///
 /// So this walks the whole schema. It is the check `CoffeeJSONSchemaTesting`
 /// asks every consumer's test target to run, run here first.

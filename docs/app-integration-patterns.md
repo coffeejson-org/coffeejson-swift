@@ -40,9 +40,9 @@ mapping has two costs:
 Why the others lose for a stateful app:
 
 - **Pure (2).** A `Codable` wire struct is not a SwiftData `@Model`, and it has
-  nowhere to hang brew logs, timestamps, or edits. It is fine for **stateless,
+  nowhere to hold brew logs, timestamps, or edits. It is fine for **stateless,
   display-only** consumers (a viewer, a share preview, a web card).
-- **Embed (3).** It buys free fidelity, but the wire fields sit in a blob. You
+- **Embed (3).** It keeps full fidelity, but the wire fields sit in a blob. You
   cannot query or sort on them at the database level, and edits go through the
   embedded struct. That is awkward for a list-driven, editable app.
 - **Codegen (5).** It removes the mapping tax, but on its own it still drops
@@ -57,12 +57,12 @@ Pattern 3b is the read mechanism for pattern 4. The model persists:
 2. The **raw CoffeeJSON payload**, in one `Data?` column.
 
 Everything else (`notes`, `additions[]`, and every future field) is **never
-mapped into a column**. It rides the raw and is read **on demand**, by decoding
+mapped into a column**. It stays in the raw and is read **on demand**, by decoding
 into `CoffeeJSON.Recipe` or `CoffeeJSON.Bean` in the detail view. **Export is
 the raw, overlaid with the app's edited columns.**
 
 This removes both costs at once, and it keeps the SwiftData-native query, edit,
-and list that Pure and Embed sacrifice:
+and list that Pure and Embed give up:
 
 - **Fidelity.** Unknown and future fields round-trip for free, because the raw
   carries them verbatim.
@@ -83,7 +83,7 @@ and list that Pure and Embed sacrifice:
   app's edits. The package vends that assembly: conform the model to
   `RecipeConvertible` or `BeanConvertible` — typed projection, carried raw,
   owned keys — and call `Codec.encode(beans:recipes:tastings:generator:)`. It
-  is sugar over the overlay primitive, so the contract is unchanged. Ownership
+  wraps the overlay primitive, so the contract is unchanged. Ownership
   is per instance, so a read-only row and an edited one can be the same type.
   See the README's carry-raw section.
 - **An app that adopts carry-raw after it ships** holds records with no raw.
@@ -95,7 +95,7 @@ and list that Pure and Embed sacrifice:
 
 - **Adopting a display-only field gets *smaller*.** Under Hybrid, fields like
   `notes` and `additions[]` need **no `@Model` migration and no codec, interop,
-  export, or conformance mapping**. They ride the raw and show on demand. Build
+  export, or conformance mapping**. They stay in the raw and show on demand. Build
   the carry-raw plumbing **once**. Then a new field costs on-demand display
   only.
 - **Adoption is incremental, not a rewrite.** Add an optional raw-payload
@@ -114,8 +114,7 @@ and list that Pure and Embed sacrifice:
 
 ## Choosing a pattern
 
-Choose by the consumer's relationship to the data. The pattern is deliberately
-**not** one-size-fits-all:
+Choose by the consumer's relationship to the data:
 
 - **Stateful apps** (persist, query, edit, carry app-only data): **Hybrid**.
 - **Stateless, display-only consumers** (a viewer, a share preview, a web

@@ -75,14 +75,14 @@ extension Codec {
             // (the branch above) — it is what the publisher measured, where a
             // ratio is what they intended.
             //
-            // The arithmetic invents nothing: 20 g at 1:15 is exactly 300 g. A
+            // Nothing is estimated: 20 g at 1:15 is exactly 300 g. A
             // windowed dose is the one place a midpoint enters, and scaling by a
             // constant carries it through, so `.water` says a midpoint is in it
             // while `.ratio` stays clear — the ratio was stated, not computed.
             waterFromRatio = true
             waterGrams = coffeeGrams * stated
-            // Not the plain rule: a windowed DOSE scaled by a stated ratio puts
-            // the dose's midpoint into the water, so the flag reads `coffee`.
+            // The flag reads `coffee`, not `water`, because the midpoint enters
+            // through the dose.
             if wire.coffee?.isWindow == true { derived.insert(.water) }
             waterStatedByVolume = false
             waterMilliliters = nil
@@ -154,7 +154,7 @@ extension Codec {
     /// Split the wire steps into timed pours and a read-only list. A step becomes
     /// a timed pour when it carries both `at_s` and a usable `to_water` —
     /// scheduled on its **data, not its `kind`**, so any water-bearing kind (a
-    /// timed `bloom`, say) is coached rather than dropped. A windowed `to_water`
+    /// timed `bloom`, say) is scheduled rather than dropped. A windowed `to_water`
     /// schedules on the midpoint and reports it through `derivedPour`.
     ///
     /// A step with no schedulable pair is **surfaced, never dropped** — the
@@ -211,10 +211,10 @@ extension Codec {
     }
 
     /// A known `id` resolves to the registry's own label, with `variant` beside it,
-    /// because the id is the wire form and the label is the edge. Only `custom` and
-    /// an unrecognized id use what the producer wrote: the `label` as written, with
-    /// `variant` beside it when the label does not name it, then `brand` and
-    /// `model`, then the id itself.
+    /// because the id is the wire form and the label is what a person reads. Only
+    /// `custom` and an unrecognized id use what the producer wrote: the `label` as
+    /// written, with `variant` beside it when the label does not name it, then
+    /// `brand` and `model`, then the id itself.
     static func gearLabel(_ gear: Gear?, _ labels: [String: String]) -> String? {
         guard let gear else { return nil }
         let id = gear.id ?? ""
@@ -228,8 +228,8 @@ extension Codec {
         }
         let brandModel = [gear.brand, gear.model]
             .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ")
-        // `custom` is the escape hatch for off-registry gear, never a product name,
-        // so it is the one id never shown as one.
+        // `custom` marks off-registry gear and is never a product name, so it is
+        // the one id never shown as one.
         let base = known ?? (brandModel.isEmpty ? (id == "custom" ? "" : id) : brandModel)
         guard !base.isEmpty else { return nil }
         guard let variant = gear.variant, !variant.isEmpty else { return base }
@@ -238,7 +238,7 @@ extension Codec {
 
     /// The sender's grind composed into one display string, e.g. "Comandante
     /// C40, 22 clicks (~700µm)". Grinder scales are not portable, so this is
-    /// shown faithfully and never converted.
+    /// shown as written and never converted.
     private static func grindDescription(_ grind: Grind?, _ labels: [String: String]) -> String? {
         guard let grind else { return nil }
         var parts: [String] = []
@@ -283,10 +283,10 @@ extension Codec {
     }
 
     /// `(beverage mass × TDS %) ÷ dose`, in percent — the derivation the spec
-    /// states and declines to store, so one quantity never has two homes that can
-    /// disagree. The beverage mass is the tasting's own measured yield when it
-    /// has one and the recipe's otherwise; the dose is the recipe's. `nil` on any
-    /// missing or non-positive input.
+    /// states and declines to store, so one quantity is never held in two places
+    /// that can disagree. The beverage mass is the tasting's own measured yield
+    /// when it has one and the recipe's otherwise; the dose is the recipe's. `nil`
+    /// on any missing or non-positive input.
     private static func extractionYieldPercent(
         tds: Double?, measuredYieldGrams: Double?, recipe: ImportedRecipe?
     ) -> Double? {

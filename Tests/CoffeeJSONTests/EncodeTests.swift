@@ -138,7 +138,7 @@ struct ShareLinkBuildTests {
     @Test("builds an https /r?d= link with a padding-free base64url payload")
     func httpsQueryLink() throws {
         let url = try ShareLink.shareURL(for: document, host: "example.com")
-        // The payload rides in the `d` query item — messaging linkifiers drop a
+        // The payload is in the `d` query item — messaging linkifiers drop a
         // trailing #fragment but keep the query (LINE/Messages/Slack/WhatsApp).
         #expect(url.absoluteString.hasPrefix("https://example.com/r?d="))
 

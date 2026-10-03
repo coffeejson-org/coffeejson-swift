@@ -11,20 +11,20 @@ struct RecipeOverlay: Sendable {
     var raw: Data
 
     /// The only keys that transfer from the typed recipe on re-emit. Everything
-    /// else rides `raw`.
+    /// else comes from `raw`.
     var ownedKeys: Set<Recipe.WireKey>
 }
 
 /// ``RecipeOverlay`` for the other entity the format defines. Two types rather
 /// than one generic: a shared `RawRepresentable & CodingKey` bound erases both
-/// key sets to `String` and loses the type safety the split buys.
+/// key sets to `String` and loses the type safety the split provides.
 struct BeanOverlay: Sendable {
     /// The verbatim bytes of a previously-carried `bean` object — e.g. an
     /// ``ImportedBean/rawJSON`` slice captured on decode.
     var raw: Data
 
     /// The only keys that transfer from the typed bean on re-emit. Everything
-    /// else rides `raw`.
+    /// else comes from `raw`.
     var ownedKeys: Set<Bean.WireKey>
 }
 
@@ -53,7 +53,7 @@ extension Codec {
 
         // NFC after the merge, covering both the typed value that crossed over
         // and the raw value that stayed. Only *owned* keys cross, so an unowned
-        // linking key would otherwise ride out in whatever form its producer
+        // linking key would otherwise be emitted in whatever form its producer
         // used — a document that arrived linked and leaves unlinked, with
         // nothing thrown. Not an exception to "every non-owned raw key passes
         // through verbatim": NFC is the form the format requires a producer to

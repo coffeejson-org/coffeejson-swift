@@ -38,9 +38,8 @@ jobs:
   # this repo can fail on it, because no test can fail on a field nobody wrote.
   # So the check runs here rather than from anyone's memory.
   #
-  # It needs the schema, and the schema is not vendored: a copy would go stale
-  # and this check would then pass against a format that had moved on. The spec
-  # repo is public, so CI reads it there, at a pinned commit.
+  # It reads the schema from the spec repo at the same pinned commit, for the
+  # reason the test job gives.
   schema-coverage:
     runs-on: ubuntu-latest
     steps:

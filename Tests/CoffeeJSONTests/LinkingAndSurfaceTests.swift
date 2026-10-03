@@ -152,8 +152,7 @@ struct LinkingFieldTests {
     }
 }
 
-/// The symmetric public surface, proven WITHOUT `@testable`: if any of this
-/// stops compiling, a second consumer just lost the same capability.
+/// The public surface, on the same plain-import terms as the suite above.
 @Suite("CoffeeJSON public surface")
 struct PublicSurfaceTests {
     @Test("a wire quantity is constructible with an arbitrary unit, and readable")

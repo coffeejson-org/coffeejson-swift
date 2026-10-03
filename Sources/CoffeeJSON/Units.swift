@@ -40,9 +40,8 @@ public enum KnownWaterUnit: String, Sendable, Equatable, CaseIterable {
     /// caller ask for milliliters in grams and get a number back: `Measurement`
     /// converts through base units, and across dimensions that arithmetic is
     /// meaningless rather than refused. The format defines no mass⇄volume
-    /// conversion for exactly the reason that would be wrong — water's density
-    /// moves with temperature — so a caller switching on this is a caller
-    /// facing the choice the format asked it to make.
+    /// conversion — water's density moves with temperature — so a caller
+    /// switching on this handles each dimension itself.
     public enum FoundationUnit: Equatable, Sendable {
         case mass(UnitMass)
         case volume(UnitVolume)

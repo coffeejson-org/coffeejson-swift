@@ -6,8 +6,8 @@ import CoffeeJSONSchemaTesting
 /// Every Swift sample the README prints, compiled and run. A sample that cannot
 /// compile teaches a stranger a call that does not exist, and a README is the
 /// one place nothing else catches that. Manifest fragments are the exception:
-/// `.package`, `.product` and `.testTarget` are `Package.swift` syntax and have
-/// no home in a test.
+/// `.package`, `.product` and `.testTarget` are `Package.swift` syntax and
+/// cannot run in a test.
 ///
 /// A plain import, like the sample a reader writes.
 @Suite("README samples")
@@ -110,7 +110,7 @@ struct ReadmeSamplesTests {
 
         var wireRecipe: Recipe { Recipe(title: title, coffee: .grams(grams), water: .grams(250)) }
         var carriedRecipeJSON: Data? { rawJSON }
-        // Per instance: a row the user never edited owns nothing and rides its raw.
+        // Per instance: a row the user never edited owns nothing and emits its raw.
         var ownedRecipeKeys: Set<Recipe.WireKey> { isEditable ? [.title, .coffee] : [] }
     }
 

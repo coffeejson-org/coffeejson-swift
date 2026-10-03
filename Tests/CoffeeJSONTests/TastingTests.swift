@@ -2,9 +2,9 @@ import Testing
 import Foundation
 @testable import CoffeeJSON
 
-/// The format's third entity. Before it was modeled, a document could carry
-/// tastings and this package would decode past them in silence — an unmodeled
-/// key is skipped, not rejected, so nothing failed and nothing arrived.
+/// The format's third entity. A decoder that did not model tastings would
+/// decode past them in silence — an unmodeled key is skipped, not rejected, so
+/// nothing would fail and nothing would arrive.
 @Suite("Tasting")
 struct TastingTests {
     private let full = #"""
@@ -116,7 +116,7 @@ struct TastingTests {
     }
 
     // The reference match is byte-exact, so the normalization form a producer
-    // emits is load-bearing — the same rule `bean_ref` already follows.
+    // emits decides whether it links — the same rule `bean_ref` already follows.
     @Test("emit normalizes a tasting's three reference keys to NFC")
     func emitNormalizesReferences() throws {
         let decomposed = "cafe\u{0301}"
