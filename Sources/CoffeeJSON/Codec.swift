@@ -139,24 +139,34 @@ public enum Codec {
         // Before parsing: JSONDecoder reports a UTF-8 fault and a syntax fault
         // through one case, and they are different defects.
         guard String(data: data, encoding: .utf8) != nil else { throw ImportError.decode(.notUTF8) }
-        let document: Document
+        // The version member alone first: another major may reshape any field,
+        // so its collections are never read under this major's types.
+        let envelope = try decodeEnvelope(VersionMarker.self, from: data)
+        // Support is decided by the MAJOR component; forward-compat handles
+        // minors. Equality, not a ceiling: a build implements the majors it
+        // carries, and it carries exactly one. An older major is a different set
+        // of rules, not a subset of this one.
+        let major = majorVersion(envelope.version)
+        guard major == supportedMajorVersion else {
+            throw ImportError.decode(.unsupportedVersion(
+                documentMajor: major, supportedMajor: supportedMajorVersion))
+        }
+        return try decodeEnvelope(Document.self, from: data)
+    }
+
+    private struct VersionMarker: Decodable {
+        let version: String
+        enum CodingKeys: String, CodingKey { case version = "coffeejson" }
+    }
+
+    private static func decodeEnvelope<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
         do {
-            document = try JSONDecoder().decode(Document.self, from: data)
+            return try JSONDecoder().decode(type, from: data)
         } catch let error as DecodingError {
             throw importError(from: error, envelopeKey: "coffeejson")
         } catch {
             throw ImportError.decode(.notJSON)
         }
-        // Support is decided by the MAJOR component; forward-compat handles
-        // minors. Equality, not a ceiling: a build implements the majors it
-        // carries, and it carries exactly one. An older major is a different set
-        // of rules, not a subset of this one.
-        let major = majorVersion(document.version)
-        guard major == supportedMajorVersion else {
-            throw ImportError.decode(.unsupportedVersion(
-                documentMajor: major, supportedMajor: supportedMajorVersion))
-        }
-        return document
     }
 
     /// Translate a `DecodingError` into this package's vocabulary.

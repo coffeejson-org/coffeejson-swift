@@ -213,6 +213,17 @@ struct ExtractionYieldTests {
         #expect(try yield(tasting: #""measured":{"tds":9,"yield":{"min":32,"max":34,"unit":"gram"}}"#) == nil)
     }
 
+    @Test("a weighed cup the codec cannot read as one mass never falls back to the recipe's target")
+    func unreadableMeasuredYieldBlocksFallback() throws {
+        let target = #","yield":{"value":262,"unit":"gram"}"#
+        #expect(try yield(
+            tasting: #""measured":{"tds":1.38,"yield":{"min":250,"max":260,"unit":"gram"}}"#,
+            recipe: target) == nil)
+        #expect(try yield(
+            tasting: #""measured":{"tds":1.38,"yield":{"value":255,"unit":"g"}}"#,
+            recipe: target) == nil)
+    }
+
     @Test("a non-positive reading derives nothing")
     func nonPositive() throws {
         #expect(try yield(tasting: #""measured":{"tds":0,"yield":{"value":250,"unit":"gram"}}"#) == nil)

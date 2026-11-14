@@ -49,6 +49,19 @@ struct VolumeWaterTests {
         #expect(r.derivedQuantities.contains(.water))
     }
 
+    // An unrecognized unit reads as absent, so it is neither a mass nor a
+    // volume: the recipe has no water, exactly as it would with none stated.
+    @Test func unrecognizedWaterUnitIsAbsentNotVolume() throws {
+        #expect(throws: ImportError.validation(.missingRequiredField("water"))) {
+            try recipe(#"{"value":250,"unit":"g"}"#)
+        }
+        let r = try recipe(#"{"value":250,"unit":"g"}"#, extra: #","ratio":16"#)
+        #expect(!r.waterStatedByVolume)
+        #expect(r.waterMilliliters == nil)
+        #expect(r.waterGrams == 224)
+        #expect(r.ratio == 16)
+    }
+
     @Test func yieldBasisIsNeverVolumeStated() throws {
         let json = """
         {"coffeejson":"1.0","recipes":[{"title":"Shot","method":"espresso","basis":"yield",

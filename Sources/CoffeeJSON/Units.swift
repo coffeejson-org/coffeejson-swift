@@ -18,6 +18,9 @@ public enum KnownMassUnit: String, Sendable, Equatable, CaseIterable {
     case gram
     case ounce
 
+    /// The Foundation unit for display. Its ounce is 28.3495 g, rounded from the
+    /// format's 28.349523125 g, so ``Quantity/grams`` converts at the format's
+    /// factor rather than through this.
     public var foundationUnit: UnitMass {
         switch self {
         case .gram: return .grams

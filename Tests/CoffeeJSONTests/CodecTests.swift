@@ -46,6 +46,18 @@ struct CodecTests {
         }
     }
 
+    // Another major may reshape any field, so its collections are never read
+    // under this major's types: the gate decides before they are decoded.
+    @Test("rejects another major before reading a collection it shaped differently")
+    func gatesBeforeCollections() {
+        #expect(throws: ImportError.decode(.unsupportedVersion(documentMajor: 2, supportedMajor: 1))) {
+            try decodeRecipe(#"{"coffeejson":"2.0","recipes":[{"title":"x","coffee":"15 g","water":"250 g"}],"beans":"one"}"#)
+        }
+        #expect(throws: ImportError.decode(.unsupportedVersion(documentMajor: nil, supportedMajor: 1))) {
+            try decodeRecipe(#"{"coffeejson":"1","recipes":[{"title":7}]}"#)
+        }
+    }
+
     @Test("accepts a newer minor within the supported major")
     func acceptsNewerMinor() throws {
         let r = try decodeRecipe(#"{"coffeejson":"1.7","recipes":[{"title":"x","coffee":{"value":15,"unit":"gram"},"water":{"value":250,"unit":"gram"}}]}"#)

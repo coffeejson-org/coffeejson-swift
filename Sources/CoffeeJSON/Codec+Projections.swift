@@ -26,10 +26,13 @@ extension Codec {
         // spurious missing-water error. The order is the spec's, because a
         // water-basis recipe MAY state a yield too and a bare which-is-present
         // test would read one as a shot: water or ratio first, then yield.
+        let statedWater = wire.water.flatMap {
+            $0.hasMagnitude && KnownWaterUnit(rawValue: $0.unit) != nil ? $0 : nil
+        }
         let basis: QuantityBasis
         if let raw = wire.basis {
             basis = QuantityBasis(rawValue: raw)
-                ?? ((wire.water == nil && wire.ratio == nil && wire.yield != nil) ? .yield : .water)
+                ?? ((statedWater == nil && wire.ratio == nil && wire.yield != nil) ? .yield : .water)
         } else {
             basis = .whenUnstated
         }
@@ -52,7 +55,7 @@ extension Codec {
             ratio = coffeeGrams > 0 ? y / coffeeGrams : wire.ratio
             waterStatedByVolume = false
             waterMilliliters = nil
-        } else if let water = wire.water, water.hasMagnitude {
+        } else if let water = statedWater {
             // Brew water is the one quantity a publisher may state by volume, and
             // no mass<->volume conversion is defined, because water's density
             // moves with temperature. A volume-stated recipe therefore has no
@@ -64,7 +67,7 @@ extension Codec {
             let w = water.effectiveGrams
             derived.insert(.water, ifWindow: water)
             waterGrams = w                         // nil exactly when volume-stated
-            waterStatedByVolume = (w == nil)
+            waterStatedByVolume = water.unit == KnownWaterUnit.milliliter.rawValue
             waterMilliliters = waterStatedByVolume ? water.effectiveMilliliters : nil
             yieldGrams = statedYield                // a water-basis doc may still carry a measured yield
             ratio = (coffeeGrams > 0 && w != nil) ? w! / coffeeGrams : wire.ratio
@@ -277,7 +280,7 @@ extension Codec {
         )
         imported.extractionYieldPercent = extractionYieldPercent(
             tds: wire.measured?.tds,
-            measuredYieldGrams: measuredYieldGrams,
+            measuredYield: wire.measured?.yield,
             recipe: recipes.referenced(by: wire.recipeRef))
         return imported
     }
@@ -285,14 +288,15 @@ extension Codec {
     /// `(beverage mass × TDS %) ÷ dose`, in percent — the derivation the spec
     /// states and declines to store, so one quantity is never held in two places
     /// that can disagree. The beverage mass is the tasting's own measured yield
-    /// when it has one and the recipe's otherwise; the dose is the recipe's. `nil`
-    /// on any missing or non-positive input.
+    /// when it carries one and the recipe's otherwise; the dose is the recipe's.
+    /// `nil` on any missing or non-positive input, and for a carried yield that
+    /// reads as no single mass, a window or an unrecognized unit.
     private static func extractionYieldPercent(
-        tds: Double?, measuredYieldGrams: Double?, recipe: ImportedRecipe?
+        tds: Double?, measuredYield: Quantity?, recipe: ImportedRecipe?
     ) -> Double? {
         guard let tds, tds > 0, let recipe, recipe.coffeeGrams > 0 else { return nil }
-        guard let beverageGrams = measuredYieldGrams ?? recipe.yieldGrams, beverageGrams > 0
-        else { return nil }
+        let beverage = measuredYield?.hasMagnitude == true ? measuredYield?.grams : recipe.yieldGrams
+        guard let beverageGrams = beverage, beverageGrams > 0 else { return nil }
         let percent = (beverageGrams * tds) / recipe.coffeeGrams
         return percent.isFinite && percent > 0 ? percent : nil
     }

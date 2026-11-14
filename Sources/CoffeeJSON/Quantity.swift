@@ -84,16 +84,20 @@ public struct Quantity: Codable, Equatable, Sendable, Hashable {
     /// none is malformed and reads as absent throughout.
     public var hasMagnitude: Bool { value != nil || min != nil || max != nil }
 
-    /// Canonical mass, or `nil` for a non-mass unit. Converted through the
-    /// unit view's Foundation bridge, so the token→unit mapping lives in one
-    /// place for this package and its consumers alike.
+    /// Canonical mass, or `nil` for a non-mass unit, at the format's own
+    /// factor.
     private func asGrams(_ n: Double?) -> Double? {
         guard let n, let known = KnownMassUnit(rawValue: unit) else { return nil }
+        // Not through `foundationUnit`: Foundation's ounce is 28.3495 g, and the
+        // format defines 28.349523125 g, so a 1 : 15 recipe in ounces would come
+        // back a few ulps off 15.
+        switch known {
         // The canonical unit is returned untouched. A round trip through the
         // dimension's base unit is arithmetic on a number that was already the
         // answer, and it can come back a few ulps off the author's own figure.
-        guard known != .gram else { return n }
-        return Measurement(value: n, unit: known.foundationUnit).converted(to: .grams).value
+        case .gram: return n
+        case .ounce: return n * 28.349523125
+        }
     }
 
     /// Canonical temperature, or `nil` for a non-temperature unit.

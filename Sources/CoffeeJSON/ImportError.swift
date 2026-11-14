@@ -19,8 +19,8 @@ public enum ImportError: Error, Equatable, Sendable {
     case validation(Validation)
 
     // The `Transport` and `Decode` case names are the format's published
-    // scan-vector corpus, in the order a decode meets them, so an implementation
-    // in any language runs that corpus and reports the same outcomes. Renaming
+    // scan-vector corpus, so an implementation in any language runs that corpus
+    // and reports the same outcomes. Renaming
     // one here without renaming it there gives one outcome two names.
 
     /// The failure's name in the format's shared vocabulary — the same twelve
@@ -49,12 +49,12 @@ public enum ImportError: Error, Equatable, Sendable {
         }
     }
 
-    /// The names ``ImportError/kind`` reports, in the order a decode meets them.
-    /// A raw value is the format's token and is pinned by the shared
-    /// scan-vector corpus; renaming one here alone gives one outcome two names.
+    /// The names ``ImportError/kind`` reports, in the order of the format's
+    /// error table in its integration guide, the order every implementation
+    /// lists them in. A raw value is the format's token and is pinned by the
+    /// shared scan-vector corpus; renaming one here alone gives one outcome two
+    /// names.
     public enum Kind: String, Sendable, CaseIterable {
-        case notAURL = "not_a_url"
-        case notHTTP = "not_http"
         case noPayload = "no_payload"
         case malformedBase64 = "malformed_base64"
         case unrecognizedEncoding = "unrecognized_encoding"
@@ -65,6 +65,8 @@ public enum ImportError: Error, Equatable, Sendable {
         case notADocument = "not_a_document"
         case unsupportedVersion = "unsupported_version"
         case emptyDocument = "empty_document"
+        case notAURL = "not_a_url"
+        case notHTTP = "not_http"
     }
 
     /// Nothing was read: the link, the URL, or the payload envelope was wrong

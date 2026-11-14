@@ -57,6 +57,11 @@ struct SchemaValidatorTests {
         // never widened to a number.
         ("a fractional rating, where the scale is integer",
          #"{"coffeejson":"1.0","recipes":[{"id":"r","title":"x","coffee":{"value":15,"unit":"gram"},"water":{"value":250,"unit":"gram"}}],"tastings":[{"recipe_ref":"r","rating":3.5}]}"#),
+        // `format: uri` asserts upstream, so a link field holding prose fails
+        // the published schema on that keyword alone.
+        ("a based_on that is not a URI",
+         #"{"coffeejson":"1.0","recipes":[{"title":"x","coffee":{"value":15,"unit":"gram"},"water":{"value":250,"unit":"gram"},"based_on":"not a url"}]}"#),
+        ("a bean url that is not a URI", #"{"coffeejson":"1.0","beans":[{"name":"x","url":"not a url"}]}"#),
     ]
 
     /// Documents the schema MUST accept — so the validator is not merely strict.
@@ -78,6 +83,8 @@ struct SchemaValidatorTests {
         // fractional part is an integer, and the harness accepts it.
         ("a whole rating written as 4.0",
          #"{"coffeejson":"1.0","recipes":[{"id":"r","title":"x","coffee":{"value":15,"unit":"gram"},"water":{"value":250,"unit":"gram"}}],"tastings":[{"recipe_ref":"r","rating":4.0}]}"#),
+        ("link fields holding URIs",
+         #"{"coffeejson":"1.0","generator":{"name":"g","url":"https://example.com/app"},"recipes":[{"title":"x","coffee":{"value":15,"unit":"gram"},"water":{"value":250,"unit":"gram"},"based_on":"https://example.com/r?id=1#steps","author":{"name":"A","url":"https://example.com/~a"}}],"beans":[{"name":"x","url":"https://example.com/b%C3%A9"}]}"#),
     ]
 
     @Test("the schema rejects every non-conforming document",
@@ -85,6 +92,30 @@ struct SchemaValidatorTests {
     func rejectsInvalid(_ testCase: (label: String, json: String)) throws {
         let errors = try validator().validate(try object(testCase.json))
         #expect(!errors.isEmpty, "\(testCase.label): expected rejection but validated")
+    }
+
+    static let notURIFixtures = [
+        "based-on-not-uri", "bean-url-not-uri", "generator-url-not-uri", "author-url-not-uri",
+    ]
+
+    @Test("each fixture the corpus rejects on format: uri alone is rejected here",
+          .enabled(if: SchemaSource.isAvailable), arguments: notURIFixtures)
+    func rejectsNotURIFixture(_ name: String) throws {
+        let url = try #require(SchemaSource.file(at: "fixtures/invalid/\(name).json"))
+        let errors = try validator().validate(JSONSerialization.jsonObject(with: Data(contentsOf: url)))
+        #expect(errors.contains { $0.contains("uri") }, "\(name): \(errors)")
+    }
+
+    @Test("every fixture the corpus accepts is accepted here", .enabled(if: SchemaSource.isAvailable))
+    func acceptsValidFixtures() throws {
+        let directory = try #require(SchemaSource.file(at: "fixtures/valid"))
+        let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "json" }
+        #expect(!files.isEmpty)
+        for file in files {
+            let errors = try validator().validate(JSONSerialization.jsonObject(with: Data(contentsOf: file)))
+            #expect(errors.isEmpty, "\(file.lastPathComponent): \(errors)")
+        }
     }
 
     @Test("a keyword the validator does not implement is an error, not a shrug")

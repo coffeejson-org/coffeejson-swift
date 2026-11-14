@@ -23,16 +23,16 @@ public struct Party: Codable, Sendable, Equatable {
     public var name: String?
     public var url: String?
     public var type: String?
-    /// What this party did, where the format defines a role at all — an origin
-    /// item's `producers`. An **open registry**: `producer` · `farm` ·
-    /// `cooperative` · `washing_station` · `mill` · `exporter` are recommended,
-    /// an unrecognized one is carried verbatim, and a consumer that does not
-    /// know a role still displays the name. Read it through
+    /// The part this party played, on any credit: an origin item's `producers`,
+    /// and also a recipe `author` credited as the barista who developed it or a
+    /// `roaster` stating its own part. An **open registry**: `producer` · `farm`
+    /// · `cooperative` · `washing_station` · `mill` · `exporter` are
+    /// recommended, an unrecognized one is carried verbatim, and a consumer that
+    /// does not know a role still displays the name. Read it through
     /// ``KnownProducerRole``.
     ///
     /// Absent when the source credits a name without saying what it did, which
-    /// is an honest reading rather than a gap — and absent on an `author` or a
-    /// `roaster`, where the format states no role to carry.
+    /// is an honest reading rather than a gap.
     public var role: String?
 
     public init(

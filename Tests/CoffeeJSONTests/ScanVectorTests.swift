@@ -105,6 +105,17 @@ struct ImportErrorKindTests {
         #expect(ImportError.transport(.notHTTP(scheme: "javascript")).kind == .notHTTP)
     }
 
+    // Anything iterating the vocabulary, a table or a report, lists the kinds
+    // in one sequence across implementations only if each vends the same one.
+    @Test("the kinds are listed in the order of the integration guide's table")
+    func kindsFollowTheGuideTable() {
+        #expect(ImportError.Kind.allCases.map(\.rawValue) == [
+            "no_payload", "malformed_base64", "unrecognized_encoding", "damaged_compression",
+            "too_large", "not_utf8", "not_json", "not_a_document", "unsupported_version",
+            "empty_document", "not_a_url", "not_http",
+        ])
+    }
+
     @Test("a fault the corpus does not name states no kind")
     func unnamedFaultsStateNoKind() {
         #expect(ImportError.validation(.missingRequiredField("title")).kind == nil)

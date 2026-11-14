@@ -5,7 +5,7 @@ import Foundation
 /// `enum`, `const`, `pattern`, `minimum`/`exclusiveMinimum`/`maximum`,
 /// `minItems`/`minLength`, `$ref`, `allOf`, `anyOf`, `if`/`then`/`else`,
 /// `dependentSchemas`, `dependentRequired`, `propertyNames`,
-/// `additionalProperties`, and boolean subschemas).
+/// `additionalProperties`, `format: uri`, and boolean subschemas).
 ///
 /// **For test targets.** It answers the question a producer of this format has
 /// to answer about itself: *does what I encode conform to the published
@@ -20,9 +20,10 @@ import Foundation
 /// ``unimplementedKeywords(in:)`` is the same check over a whole schema,
 /// including the branches no test document reaches.
 ///
-/// `format` is deliberately an annotation (the draft-2020-12 default), which is
-/// sufficient here: no fixture in the format's corpus is rejected on `format`
-/// alone. Booleans are distinguished from numbers via `CFBoolean`, so a
+/// `format: uri` asserts, as it does in the format's own harness, which rejects
+/// a link field holding prose on that keyword alone; the grammar is RFC 3986's
+/// absolute URI, matched as that harness matches it. Every other `format` value
+/// is an annotation, the draft-2020-12 default. Booleans are distinguished from numbers via `CFBoolean`, so a
 /// `type: number` schema never accepts `true`.
 public struct SchemaValidator {
     /// Every keyword this validator acts on, as data rather than as prose in the
@@ -37,9 +38,10 @@ public struct SchemaValidator {
         "minimum", "exclusiveMinimum", "maximum", "minItems", "minLength",
         "$ref", "allOf", "anyOf", "if", "then", "else", "dependentSchemas",
         "dependentRequired", "propertyNames", "additionalProperties",
+        "format",   // `uri` only; every other value is an annotation
         // Annotations and document furniture — inert by design, not by neglect.
         "$schema", "$id", "$defs", "$comment", "title", "description",
-        "examples", "default", "format", "deprecated", "readOnly", "writeOnly",
+        "examples", "default", "deprecated", "readOnly", "writeOnly",
     ]
 
     public let root: [String: Any]
@@ -203,6 +205,10 @@ public struct SchemaValidator {
                .firstMatch(in: string, range: NSRange(string.startIndex..., in: string)) == nil {
             errors.append("\(path): does not match pattern")
         }
+        if schema["format"] as? String == "uri", let string = instance as? String, !isBoolean(instance),
+           !Self.isURI(string) {
+            errors.append("\(path): not a uri")
+        }
         if let minimum = (schema["minimum"] as? NSNumber)?.doubleValue,
            let number = asNumber(instance), number < minimum {
             errors.append("\(path): below minimum")
@@ -223,6 +229,18 @@ public struct SchemaValidator {
         }
         return errors
     }
+
+    /// RFC 3986 `URI`, plus a required `/` or `:`: the harness's check, so a
+    /// verdict here is the harness's verdict. It ends on `\z` where the harness's
+    /// ends on `$`, because ICU's `$` also matches before a final newline.
+    private static func isURI(_ string: String) -> Bool {
+        guard string.contains("/") || string.contains(":") else { return false }
+        return uriExpression.firstMatch(in: string, range: NSRange(string.startIndex..., in: string)) != nil
+    }
+
+    private static let uriExpression = try! NSRegularExpression(
+        pattern: #"^(?:[a-z][a-z0-9+\-.]*:)(?:/?/(?:(?:[a-z0-9\-._~!$&'()*+,;=:]|%[0-9a-f]{2})*@)?(?:\[(?:(?:(?:(?:[0-9a-f]{1,4}:){6}|::(?:[0-9a-f]{1,4}:){5}|(?:[0-9a-f]{1,4})?::(?:[0-9a-f]{1,4}:){4}|(?:(?:[0-9a-f]{1,4}:){0,1}[0-9a-f]{1,4})?::(?:[0-9a-f]{1,4}:){3}|(?:(?:[0-9a-f]{1,4}:){0,2}[0-9a-f]{1,4})?::(?:[0-9a-f]{1,4}:){2}|(?:(?:[0-9a-f]{1,4}:){0,3}[0-9a-f]{1,4})?::[0-9a-f]{1,4}:|(?:(?:[0-9a-f]{1,4}:){0,4}[0-9a-f]{1,4})?::)(?:[0-9a-f]{1,4}:[0-9a-f]{1,4}|(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?))|(?:(?:[0-9a-f]{1,4}:){0,5}[0-9a-f]{1,4})?::[0-9a-f]{1,4}|(?:(?:[0-9a-f]{1,4}:){0,6}[0-9a-f]{1,4})?::)|[Vv][0-9a-f]+\.[a-z0-9\-._~!$&'()*+,;=:]+)\]|(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?)|(?:[a-z0-9\-._~!$&'()*+,;=]|%[0-9a-f]{2})*)(?::\d*)?(?:/(?:[a-z0-9\-._~!$&'()*+,;=:@]|%[0-9a-f]{2})*)*|/(?:(?:[a-z0-9\-._~!$&'()*+,;=:@]|%[0-9a-f]{2})+(?:/(?:[a-z0-9\-._~!$&'()*+,;=:@]|%[0-9a-f]{2})*)*)?|(?:[a-z0-9\-._~!$&'()*+,;=:@]|%[0-9a-f]{2})+(?:/(?:[a-z0-9\-._~!$&'()*+,;=:@]|%[0-9a-f]{2})*)*)(?:\?(?:[a-z0-9\-._~!$&'()*+,;=:@/?]|%[0-9a-f]{2})*)?(?:#(?:[a-z0-9\-._~!$&'()*+,;=:@/?]|%[0-9a-f]{2})*)?\z"#,
+        options: [.caseInsensitive])
 
     private func validateRef(_ instance: Any, ref: String, at path: String) -> [String] {
         let prefix = "#/$defs/"

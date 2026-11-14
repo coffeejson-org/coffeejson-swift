@@ -7,8 +7,9 @@ import Foundation
 /// The mapping is vended because every consumer rendering a quantity in a
 /// reader's own units needs it, and a hand-rolled copy is a place for `ounce` to
 /// become `UnitMass.pounds` in one app and nowhere else. These check each token
-/// lands on the unit it names — and that this package's own canonical
-/// conversions come out of the same mapping.
+/// lands on the unit it names, and that this package's own canonical
+/// conversions come out of the same mapping except for the ounce, whose factor
+/// the format states more exactly than Foundation does.
 @Suite("Foundation unit bridge")
 struct UnitBridgeTests {
     @Test("every mass token names its Foundation unit")
@@ -43,11 +44,19 @@ struct UnitBridgeTests {
         #expect(KnownWaterUnit.milliliter.foundationUnit == .volume(.milliliters))
     }
 
+    @Test("an ounce converts at the format's exact factor, not Foundation's rounded one")
+    func ounceUsesTheFormatFactor() throws {
+        #expect(Quantity(value: 1, unit: "ounce").grams == 28.349523125)
+        #expect(Quantity(min: 1, max: 2, unit: "ounce").maxGrams == 2 * 28.349523125)
+        let recipe = try #require(try Codec.decodeDocument(Data(#"""
+        {"coffeejson":"1.1","recipes":[{"title":"x","coffee":{"value":1,"unit":"ounce"},
+          "water":{"value":15,"unit":"ounce"}}]}
+        """#.utf8)).recipes.first)
+        #expect(recipe.ratio == 15)
+    }
+
     @Test("a non-canonical unit converts through the bridge")
     func conversionsReadThroughTheBridge() throws {
-        let ounces = try #require(Quantity(value: 1, unit: "ounce").grams)
-        #expect(abs(ounces - Measurement(value: 1, unit: UnitMass.ounces)
-            .converted(to: .grams).value) < 1e-9)
         let boiling = try #require(Quantity(value: 212, unit: "fahrenheit").celsius)
         #expect(abs(boiling - 100) < 1e-9)
     }

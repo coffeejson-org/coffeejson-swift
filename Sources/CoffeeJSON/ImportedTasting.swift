@@ -49,10 +49,12 @@ public struct ImportedTasting: Equatable, Hashable, Sendable {
     /// states the arithmetic instead, and both reference implementations compute
     /// it, so two consumers get the same number.
     ///
-    /// The beverage mass is this tasting's own ``measuredYieldGrams`` when it has
-    /// one and the referenced recipe's yield otherwise — the measurement of this
-    /// cup before the mass it was brewed against. The dose is that recipe's, so
-    /// a tasting resolving no recipe derives nothing.
+    /// The beverage mass is this tasting's own measured yield when it carries one
+    /// and the referenced recipe's yield otherwise — the measurement of this cup
+    /// before the mass it was brewed against. A carried yield that gives no
+    /// ``measuredYieldGrams``, a window or an unrecognized unit, derives nothing
+    /// rather than falling back to the recipe's. The dose is that recipe's, so a
+    /// tasting resolving no recipe derives nothing.
     ///
     /// `nil` whenever an input is missing or non-positive.
     public var extractionYieldPercent: Double?
