@@ -3,7 +3,10 @@
 Changes to `coffeejson-swift`. Changes to the format itself are in the
 [format's changelog](https://github.com/coffeejson-org/coffeejson/blob/main/CHANGELOG.md).
 
-## [Unreleased]
+## [1.1.1] — 2026-11-15
+
+Reads and writes CoffeeJSON 1.1, and follows the spec where decoding, units
+and the schema validator diverged from it.
 
 ### Fixed
 
