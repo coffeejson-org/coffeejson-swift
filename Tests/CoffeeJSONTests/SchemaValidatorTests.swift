@@ -106,6 +106,16 @@ struct SchemaValidatorTests {
         #expect(errors.contains { $0.contains("uri") }, "\(name): \(errors)")
     }
 
+    static let blankTitleFixtures = ["title-blank", "localizations-title-blank"]
+
+    @Test("each fixture the corpus rejects on a blank title is rejected here by its pattern",
+          .enabled(if: SchemaSource.isAvailable), arguments: blankTitleFixtures)
+    func rejectsBlankTitleFixture(_ name: String) throws {
+        let url = try #require(SchemaSource.file(at: "fixtures/invalid/\(name).json"))
+        let errors = try validator().validate(JSONSerialization.jsonObject(with: Data(contentsOf: url)))
+        #expect(errors.contains { $0.contains("title") && $0.contains("pattern") }, "\(name): \(errors)")
+    }
+
     @Test("every fixture the corpus accepts is accepted here", .enabled(if: SchemaSource.isAvailable))
     func acceptsValidFixtures() throws {
         let directory = try #require(SchemaSource.file(at: "fixtures/valid"))

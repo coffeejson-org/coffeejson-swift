@@ -17,6 +17,12 @@ Changes to `coffeejson-swift`. Changes to the format itself are in the
 
 ### Added
 
+- The test suite runs the format's two blank-title fixtures. The import
+  rejects a recipe whose `title` is whitespace alone, as it did, and
+  `SchemaValidator` rejects both the blank recipe title and the blank
+  localization title through the schema's `pattern`. The import does not read
+  `localizations`, so a document whose only fault is a blank localized title
+  still imports, with the recipe's own title.
 - A `NOTICE` file carries the copyright and MIT permission notice of
   ajv-formats, whose `uri` regular expression `SchemaValidator` copies. The
   package shipped that expression without the notice since 1.1.1.

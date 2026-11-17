@@ -1,6 +1,7 @@
 import Testing
 import Foundation
 @testable import CoffeeJSON
+import CoffeeJSONSchemaTesting
 
 /// Format-level decode + validation (pure). Representable-range rejection is
 /// consumer policy and has no test here.
@@ -184,6 +185,23 @@ struct CodecTests {
         #expect(throws: ImportError.validation(.missingRequiredField("title"))) {
             try decodeRecipe(#"{"coffeejson":"1.0","recipes":[{"title":"   ","coffee":{"value":15,"unit":"gram"},"water":{"value":250,"unit":"gram"}}]}"#)
         }
+    }
+
+    @Test("the format's blank-title fixture is rejected as a missing title",
+          .enabled(if: SchemaSource.file(at: "fixtures/invalid/title-blank.json") != nil))
+    func rejectsBlankTitleFixture() throws {
+        let url = try #require(SchemaSource.file(at: "fixtures/invalid/title-blank.json"))
+        #expect(throws: ImportError.validation(.missingRequiredField("title"))) {
+            try Codec.decodeDocument(Data(contentsOf: url))
+        }
+    }
+
+    @Test("a blank localized title never reaches the imported recipe, which carries the base title",
+          .enabled(if: SchemaSource.file(at: "fixtures/invalid/localizations-title-blank.json") != nil))
+    func blankLocalizedTitleIsNotImported() throws {
+        let url = try #require(SchemaSource.file(at: "fixtures/invalid/localizations-title-blank.json"))
+        let recipe = try #require(try Codec.decodeDocument(Data(contentsOf: url)).recipes.first)
+        #expect(recipe.title == "4:6メソッド")
     }
 
     @Test("prefers explicit coffee/water over an inconsistent wire ratio")
