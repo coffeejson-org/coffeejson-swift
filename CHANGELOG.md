@@ -5,6 +5,16 @@ Changes to `coffeejson-swift`. Changes to the format itself are in the
 
 ## [Unreleased]
 
+### Fixed
+
+- A share link whose payload a mail client, chat app or text recognition
+  wrapped now imports. `ShareLink` removes ASCII whitespace (space, tab, line
+  feed, form feed, carriage return) from the `d` value before it decodes, and
+  ignores trailing `=` padding. It already read the standard Base64 alphabet.
+  Any other character in the payload is still `.malformedBase64`. The format's
+  scan vectors `standard-alphabet`, `whitespace-in-payload` and
+  `stray-character` pin the rule, and the package runs them.
+
 ### Added
 
 - A `NOTICE` file carries the copyright and MIT permission notice of

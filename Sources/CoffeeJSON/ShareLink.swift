@@ -153,7 +153,14 @@ public enum ShareLink {
         guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
               let encoded = components.queryItems?.first(where: { $0.name == "d" })?.value,
               !encoded.isEmpty else { return nil }
-        return encoded
+        return withoutASCIIWhitespace(encoded)
+    }
+
+    /// Space, tab, line feed, form feed and carriage return — the transport's
+    /// list. `.ignoreUnknownCharacters` would also skip a stray `.` and decode
+    /// a link the format calls malformed.
+    private static func withoutASCIIWhitespace(_ string: String) -> String {
+        String(decoding: string.utf8.filter { ![0x20, 0x09, 0x0A, 0x0C, 0x0D].contains($0) }, as: UTF8.self)
     }
 
     /// Extract and base64url-decode the `d` query item, capped.
@@ -267,9 +274,10 @@ public enum ShareLink {
             .replacingOccurrences(of: "=", with: "")
     }
 
-    /// The inverse of ``base64URLEncoded``, or `nil` for invalid base64url.
+    /// The inverse of ``base64URLEncoded``, or `nil` for invalid base64url. Either
+    /// alphabet reads, and trailing `=` is dropped before the payload is re-padded.
     private static func base64URLDecoded(_ string: String) -> Data? {
-        var base64 = string
+        var base64 = String(string.reversed().drop { $0 == "=" }.reversed())
             .replacingOccurrences(of: "-", with: "+")
             .replacingOccurrences(of: "_", with: "/")
         let remainder = base64.count % 4

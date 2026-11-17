@@ -54,6 +54,65 @@ struct ShareLinkTests {
         }
     }
 
+    private func payload(_ json: String) -> String {
+        Data(json.utf8).base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+    }
+
+    @Test("each ASCII whitespace character in the payload is ignored",
+          arguments: ["%20", "%09", "%0A", "%0C", "%0D", "%0D%0A"])
+    func ignoresASCIIWhitespace(_ escaped: String) throws {
+        let encoded = payload(validJSON)
+        let cut = encoded.index(encoded.startIndex, offsetBy: 7)
+        let wrapped = "\(escaped)\(encoded[..<cut])\(escaped)\(encoded[cut...])\(escaped)"
+        let url = try #require(URL(string: "https://example.com/r?d=\(wrapped)"))
+        let recipe = try #require(try ShareLink.importDocument(from: url).recipes.first)
+        #expect(recipe.title == "Link V60")
+        #expect(ShareLink.payloadBytes(from: url) == Data(validJSON.utf8))
+    }
+
+    @Test("whitespace comes out before padding is judged, so a wrapped payload of any length decodes",
+          arguments: 1 ... 4)
+    func wrappedPayloadOfEveryRemainderClass(_ extra: Int) throws {
+        let title = "Link V60" + String(repeating: "x", count: extra)
+        let encoded = payload(validJSON.replacingOccurrences(of: "Link V60", with: title))
+        let wrapped = stride(from: 0, to: encoded.count, by: 10).map { start -> String in
+            let from = encoded.index(encoded.startIndex, offsetBy: start)
+            let to = encoded.index(from, offsetBy: 10, limitedBy: encoded.endIndex) ?? encoded.endIndex
+            return String(encoded[from ..< to])
+        }.joined(separator: "%0D%0A")
+        let url = try #require(URL(string: "https://example.com/r?d=\(wrapped)"))
+        #expect(try ShareLink.importDocument(from: url).recipes.first?.title == title)
+    }
+
+    @Test("the standard alphabet and any trailing padding are accepted")
+    func acceptsStandardAlphabetAndPadding() throws {
+        let json = validJSON.replacingOccurrences(of: "Link V60", with: "Café ~ ¿V60?")
+        let standard = Data(json.utf8).base64EncodedString()
+        #expect(standard.contains("+") || standard.contains("/"))
+        let escaped = standard
+            .replacingOccurrences(of: "+", with: "%2B")
+            .replacingOccurrences(of: "=", with: "")
+        for padding in ["", "=", "==", "===="] {
+            let url = try #require(URL(string: "https://example.com/r?d=\(escaped)\(padding)"))
+            #expect(try ShareLink.importDocument(from: url).recipes.first?.title == "Café ~ ¿V60?", "padding \(padding)")
+        }
+    }
+
+    @Test("only ASCII whitespace is ignored; any other character is malformed",
+          arguments: [".", "%0B", "%C2%A0", "%E3%80%80", "!", "%00"])
+    func otherCharactersAreMalformed(_ escaped: String) throws {
+        let encoded = payload(validJSON)
+        let cut = encoded.index(encoded.startIndex, offsetBy: 8)
+        let url = try #require(URL(string: "https://example.com/r?d=\(encoded[..<cut])\(escaped)\(encoded[cut...])"))
+        #expect(throws: ImportError.transport(.malformedBase64)) {
+            try ShareLink.importDocument(from: url)
+        }
+        #expect(ShareLink.payloadBytes(from: url) == nil)
+    }
+
     @Test("a tampered d value that isn't valid JSON is rejected")
     func rejectsTampered() {
         // `eyJhIjo` is base64url for `{"a":` — it begins '{', so the
