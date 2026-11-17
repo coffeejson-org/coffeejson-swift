@@ -230,9 +230,9 @@ public struct SchemaValidator {
         return errors
     }
 
-    /// RFC 3986 `URI`, plus a required `/` or `:`: the harness's check, so a
-    /// verdict here is the harness's verdict. It ends on `\z` where the harness's
-    /// ends on `$`, because ICU's `$` also matches before a final newline.
+    /// RFC 3986 `URI`, plus a required `/` or `:`: ajv-formats' check, which the
+    /// harness runs, copied under the MIT terms in `NOTICE`. It ends on `\z` where
+    /// the original ends on `$`, because ICU's `$` also matches before a final newline.
     private static func isURI(_ string: String) -> Bool {
         guard string.contains("/") || string.contains(":") else { return false }
         return uriExpression.firstMatch(in: string, range: NSRange(string.startIndex..., in: string)) != nil

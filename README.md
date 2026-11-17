@@ -385,6 +385,8 @@ In Xcode, choose **File > Add Package Dependencies > Add Local**. Then select th
 
 ## License
 
-Apache-2.0, see [LICENSE](LICENSE). The format itself (spec prose, schema,
-fixtures, registries) is CC0 public domain at its own repo. This package's code
-carries Apache's standard terms, including the express patent grant.
+Apache-2.0, see [LICENSE](LICENSE). The schema validator's URI check is
+copied from ajv-formats under the MIT license, see [NOTICE](NOTICE). The format
+itself (spec prose, schema, fixtures, registries) is CC0 public domain at its
+own repo. This package's code carries Apache's standard terms, including the
+express patent grant.
