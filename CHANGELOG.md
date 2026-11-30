@@ -12,7 +12,7 @@ Changes to `coffeejson-swift`. Changes to the format itself are in the
   feed, form feed, carriage return) from the `d` value before it decodes, and
   ignores trailing `=` padding. It already read the standard Base64 alphabet.
   Any other character in the payload is still `.malformedBase64`. The format's
-  scan vectors `standard-alphabet`, `whitespace-in-payload` and
+  scan vectors `standard-alphabet`, `whitespace-in-payload`, `over-padded` and
   `stray-character` pin the rule, and the package runs them.
 
 ### Added
