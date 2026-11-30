@@ -17,6 +17,8 @@ Changes to `coffeejson-swift`. Changes to the format itself are in the
 
 ### Added
 
+- `GearLabels` carries `technivorm-moccamaster` and 23 grinders, which the gear
+  registry now lists.
 - The test suite runs the format's two blank-title fixtures. The import
   rejects a recipe whose `title` is whitespace alone, as it did, and
   `SchemaValidator` rejects both the blank recipe title and the blank
