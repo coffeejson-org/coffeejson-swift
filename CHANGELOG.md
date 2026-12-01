@@ -5,6 +5,14 @@ Changes to `coffeejson-swift`. Changes to the format itself are in the
 
 ## [Unreleased]
 
+### Changed
+
+- `GearLabels` follows the registry's corrected ids and labels. An id that
+  1.1.1 carried and the registry renamed, such as `timemore-c3`, still
+  resolves as an alias, under the new label. `toddy` and `wafo-basket` are
+  gone, because neither names one product. `Gear.displayLabel(using:)` treats
+  them as unregistered ids.
+
 ### Fixed
 
 - A share link whose payload a mail client, chat app or text recognition
@@ -17,8 +25,9 @@ Changes to `coffeejson-swift`. Changes to the format itself are in the
 
 ### Added
 
-- `GearLabels` carries `technivorm-moccamaster` and 23 grinders, which the gear
-  registry now lists.
+- `GearLabels` carries 180 more entries that the gear registry now lists,
+  among them ten scales and nine kettles. No recipe member takes a
+  scale or a kettle, so this adds their labels and no API.
 - The test suite runs the format's two blank-title fixtures. The import
   rejects a recipe whose `title` is whitespace alone, as it did, and
   `SchemaValidator` rejects both the blank recipe title and the blank
