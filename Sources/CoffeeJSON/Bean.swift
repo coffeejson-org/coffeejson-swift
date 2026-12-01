@@ -38,7 +38,7 @@ public struct Bean: Codable, Sendable, Equatable {
     /// vocabulary ``KnownRoastLevel`` names, as a free string so an unrecognized
     /// token round-trips.
     public var roastLevel: String?
-    public var roastAgtron: Int?
+    public var roastAgtron: Double?
     /// The window, in days from the roast date, in which the roaster recommends
     /// brewing — degassing at the near end, freshness at the far one.
     public var restDays: RestDays?
@@ -99,7 +99,7 @@ public struct Bean: Codable, Sendable, Equatable {
         dryingMethod: String? = nil,
         varietals: [String]? = nil,
         roastLevel: String? = nil,
-        roastAgtron: Int? = nil,
+        roastAgtron: Double? = nil,
         restDays: RestDays? = nil,
         roastDate: String? = nil,
         productionRoaster: String? = nil,

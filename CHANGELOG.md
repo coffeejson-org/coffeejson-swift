@@ -31,6 +31,10 @@ Changes to `coffeejson-swift`. Changes to the format itself are in the
   ImportedPourStep(atSeconds: 0, cumulativeWater: .grams(30))
   ```
 
+- **Breaking.** `Bean.roastAgtron` and `ImportedBean.roastAgtron` are
+  `Double?`. They were `Int?`, so a bean stating a valid fractional Agtron
+  number such as `62.5`, which the schema allows, failed to import. A reader
+  that formats the value for display chooses its own number of decimals.
 - `GearLabels` follows the registry's corrected ids and labels. An id that
   1.1.1 carried and the registry renamed, such as `timemore-c3`, still
   resolves as an alias, under the new label. `toddy` and `wafo-basket` are

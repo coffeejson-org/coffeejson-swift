@@ -4,6 +4,15 @@ import Foundation
 
 @Suite("CoffeeJSON bean decode")
 struct BeanTests {
+    @Test("a fractional Agtron number, which the schema allows, imports as stated")
+    func fractionalAgtron() throws {
+        let json = Data(#"{"coffeejson":"1.0","beans":[{"name":"Nano Challa","roast_agtron":62.5}]}"#.utf8)
+        let wire = try JSONDecoder().decode(Document.self, from: json)
+        #expect(wire.beans?.first?.roastAgtron == 62.5)
+        let imported = try Codec.decodeDocument(json)
+        #expect(imported.beans.first?.roastAgtron == 62.5)
+    }
+
     @Test("a full bean document decodes every modeled field")
     func fullBean() throws {
         let json = Data("""

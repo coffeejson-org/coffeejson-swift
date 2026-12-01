@@ -32,7 +32,7 @@ public struct ImportedBean: Equatable, Hashable, Sendable {
     public var dryingMethod: String?
     public var varietals: [String]
     public var roastLevel: String?
-    public var roastAgtron: Int?
+    public var roastAgtron: Double?
     /// The window, in days from roast, the roaster recommends brewing in.
     public var restDays: RestDays?
     /// The day this coffee was roasted, as the roaster stated it. A calendar
@@ -68,7 +68,7 @@ public struct ImportedBean: Equatable, Hashable, Sendable {
         dryingMethod: String? = nil,
         varietals: [String] = [],
         roastLevel: String? = nil,
-        roastAgtron: Int? = nil,
+        roastAgtron: Double? = nil,
         restDays: RestDays? = nil,
         roastDate: CalendarDay? = nil,
         productionRoaster: String? = nil,
