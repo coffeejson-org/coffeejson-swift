@@ -59,3 +59,16 @@ jobs:
       # change that never reaches the generated file ships a stale name.
       - run: node coffeejson-swift/scripts/gen-gear-labels.mjs "$GITHUB_WORKSPACE/coffeejson"
       - run: git -C coffeejson-swift diff --exit-code -- Sources/CoffeeJSON/GearLabels.swift
+      # Here and not only before the tag: a tag refused after the merge leaves a
+      # README on main that installs a version nobody released.
+      - name: The changelog's first heading is the version the README installs
+        if: startsWith(github.head_ref, 'tagpr-from-')
+        working-directory: coffeejson-swift
+        run: |
+          set -euo pipefail
+          version="$(grep -oE '[0-9]+\.[0-9]+\.[0-9]+' README.md | head -n1)"
+          heading="$(grep -m1 '^## \[' CHANGELOG.md || true)"
+          if [[ "$heading" != "## [$version] — "* ]]; then
+            echo "::error::the README installs $version and the changelog's first heading is '$heading'"
+            exit 1
+          fi

@@ -1,0 +1,66 @@
+name: tagpr
+
+on:
+  push:
+    branches: [main]
+  # A label on the release pull request takes effect at the next run.
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: read
+
+# No `concurrency` group: a pending run that a later push replaces is the only
+# run that would tag a merged release.
+jobs:
+  tagpr:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # Not the default mode: it pushes a lightweight tag, and this package's
+      # releases are annotated. Pinned to a commit because the plan's JSON is
+      # marked experimental upstream.
+      - id: tagpr
+        uses: Songmu/tagpr@047aec4b6c0ce166f52958b5a97f5a3d927fd65b # v1.22.0
+        with:
+          mode: plan
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Tag the merged release
+        if: steps.tagpr.outputs.plan != ''
+        env:
+          PLAN: ${{ steps.tagpr.outputs.plan }}
+        run: |
+          set -euo pipefail
+          tag="$(jq -er .tag <<<"$PLAN")"
+          commit="$(jq -er .commit_sha <<<"$PLAN")"
+
+          if ! [[ "$tag" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::planned tag $tag is not a bare version"
+            exit 1
+          fi
+
+          heading="$(git show "$commit:CHANGELOG.md" | grep -m1 '^## \[' || true)"
+          if [[ "$heading" != "## [$tag] — "* ]]; then
+            echo "::error::not tagging $tag: the changelog's first heading is '$heading'"
+            exit 1
+          fi
+
+          existing="$(git ls-remote origin "refs/tags/$tag" "refs/tags/$tag^{}" | tail -n1 | cut -f1)"
+          if [[ -n "$existing" ]]; then
+            if [[ "$existing" == "$commit" ]]; then
+              echo "$tag is already on $commit"
+              exit 0
+            fi
+            echo "::error::$tag already exists on $existing, not $commit"
+            exit 1
+          fi
+
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git tag -a "$tag" -m "coffeejson-swift $tag" "$commit"
+          git push origin "refs/tags/$tag"

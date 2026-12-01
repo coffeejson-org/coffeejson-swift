@@ -1,0 +1,12 @@
+The package is {{.NextVersion}}
+
+Merging this tags {{.NextVersion}} on the resulting commit of `main`. It creates no GitHub Release.
+
+Before merging:
+
+- Retitle `## [Unreleased]` in `CHANGELOG.md` to `## [{{.NextVersion}}] — <date>`. CI and the tag both refuse any other first heading.
+- Read the version in the README's install line. It is the one that is tagged. Without a label it is a patch.
+- For a minor or a major, add the `tagpr:minor` or `tagpr:major` label and run the tagpr workflow again, or edit the README's version on this branch. A label alone changes nothing until the workflow runs.
+- Approve the workflow runs, and merge with squash, under this title.
+
+If the tag is refused after the merge, correct the heading on `main`. The next run opens a new release pull request for the same version.

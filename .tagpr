@@ -1,0 +1,7 @@
+[tagpr]
+	releaseBranch = main
+	versionFile = README.md
+	vPrefix = false
+	changelog = false
+	release = false
+	template = .github/tagpr-pull-request.tmpl
