@@ -3,8 +3,8 @@ import Foundation
 /// A validated, canonical-units recipe produced by `Codec.decodeDocument`.
 ///
 /// Pure and consumer-agnostic. Timed pours are carried as ``pourSteps``
-/// (cumulative grams, exactly as sent), and values are *not* range-checked here:
-/// a consumer applies its own representable bounds.
+/// (cumulative water, in the dimension it was stated), and values are *not*
+/// range-checked here: a consumer applies its own representable bounds.
 public struct ImportedRecipe: Equatable, Hashable, Sendable {
     /// The recipe's document-scoped `id`, when it declared one.
     ///
@@ -205,12 +205,25 @@ public struct ImportedRecipe: Equatable, Hashable, Sendable {
     }
 }
 
+/// A pour step's water target, in the dimension the author stated it.
+///
+/// The format defines no mass⇄volume conversion, so a step is a mass or a
+/// volume and never both. A consumer that works in one dimension writes the
+/// `case` that decides what the other means to it: convert by its own model and
+/// show the result as converted, or decline the step.
+public enum WaterTarget: Equatable, Hashable, Sendable {
+    /// Stated as a mass (`gram` or `ounce`), in canonical grams.
+    case grams(Double)
+    /// Stated as a volume (`milliliter`), as stated.
+    case milliliters(Double)
+}
+
 /// A single timed pour as it came off the wire: an absolute trigger time and the
-/// cumulative water the scale should read by the *end* of the step (grams,
-/// exactly as sent — a consumer clamps or rescales to its own model).
+/// cumulative water the scale should read by the *end* of the step, in the
+/// dimension it was stated (a consumer clamps or rescales to its own model).
 public struct ImportedPourStep: Equatable, Hashable, Sendable {
     public var atSeconds: Double
-    public var cumulativeWaterGrams: Double
+    public var cumulativeWater: WaterTarget
     public var label: String?
     /// How to pour, not how much ("center then circle"). Carried rather than
     /// pre-rendered so a consumer lays it out itself.
@@ -225,14 +238,14 @@ public struct ImportedPourStep: Equatable, Hashable, Sendable {
 
     public init(
         atSeconds: Double,
-        cumulativeWaterGrams: Double,
+        cumulativeWater: WaterTarget,
         label: String? = nil,
         instruction: String? = nil,
         kind: String? = nil,
         actionDurationSeconds: Double? = nil
     ) {
         self.atSeconds = atSeconds
-        self.cumulativeWaterGrams = cumulativeWaterGrams
+        self.cumulativeWater = cumulativeWater
         self.label = label
         self.instruction = instruction
         self.kind = kind
@@ -241,9 +254,9 @@ public struct ImportedPourStep: Equatable, Hashable, Sendable {
 }
 
 /// A step the brew model could not schedule as a pour — it stated no `at_s`, or
-/// no water target this projection can read as grams. The spec calls this
-/// treatment *read-only*: a consumer shows it, and must never fail on a kind it
-/// does not implement.
+/// no `to_water` in a recognized unit. The spec calls this treatment
+/// *read-only*: a consumer shows it, and must never fail on a kind it does not
+/// implement.
 ///
 /// Carried member by member rather than rendered to a line, because rendering
 /// here would lose content: a `press` or a `wait` carries a duration *because*

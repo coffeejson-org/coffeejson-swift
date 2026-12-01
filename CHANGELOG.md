@@ -7,6 +7,30 @@ Changes to `coffeejson-swift`. Changes to the format itself are in the
 
 ### Changed
 
+- **Breaking.** A pour step keeps the dimension its `to_water` was stated in.
+  `ImportedPourStep.cumulativeWaterGrams: Double` is replaced by
+  `cumulativeWater: WaterTarget`, an enum with `.grams(Double)` for a mass
+  (`gram`, or `ounce` in canonical grams) and `.milliliters(Double)` for a
+  volume. A step with `at_s` and a `to_water` in `milliliter` is now a timed
+  pour. It was a read-only step with its water gone, though the spec says a
+  consumer must schedule water off that pair. A windowed volume schedules on
+  its midpoint and sets `DerivedQuantities.steps`, as a windowed mass does.
+  To migrate, read the case where you read grams, and decide what a volume
+  step means to you:
+
+  ```swift
+  // Before
+  let grams = step.cumulativeWaterGrams
+  ImportedPourStep(atSeconds: 0, cumulativeWaterGrams: 30)
+
+  // After
+  guard case .grams(let grams) = step.cumulativeWater else {
+      // a volume: convert by your own model and show it as converted, or skip
+      return
+  }
+  ImportedPourStep(atSeconds: 0, cumulativeWater: .grams(30))
+  ```
+
 - `GearLabels` follows the registry's corrected ids and labels. An id that
   1.1.1 carried and the registry renamed, such as `timemore-c3`, still
   resolves as an alias, under the new label. `toddy` and `wafo-basket` are

@@ -377,19 +377,18 @@ struct WindowsAndNewFieldsTests {
         #expect(kinds == ["valve_close", "bloom", "valve_open", "wait", "drawdown"])
     }
 
-    @Test("a step's water is scheduled on its data, so a milliliter pour is not a mass cue")
-    func volumePourIsNotAMassSchedule() throws {
+    @Test("a step's water is scheduled on its data, so a milliliter pour is a volume cue")
+    func volumePourIsAVolumeSchedule() throws {
         let json = #"""
         {"coffeejson":"1.0","recipes":[{"title":"t","coffee":{"value":13,"unit":"gram"},
           "water":{"value":225,"unit":"milliliter"},"steps":[
             {"kind":"bloom","at_s":0,"to_water":{"value":40,"unit":"milliliter"},"instruction":"40cc"}]}]}
         """#
         let imported = try Codec.decodeDocument(Data(json.utf8))
-        // The step carries at_s and to_water, but the water is a volume and the
-        // pour schedule is in grams — so it surfaces read-only rather than as a
-        // mass cue the consumer would brew wrong.
-        #expect(imported.recipes[0].pourSteps.isEmpty)
-        #expect(imported.recipes[0].readOnlySteps.contains { $0.instruction == "40cc" })
+        let pour = try #require(imported.recipes[0].pourSteps.first)
+        #expect(pour.cumulativeWater == .milliliters(40))
+        #expect(pour.instruction == "40cc")
+        #expect(imported.recipes[0].readOnlySteps.isEmpty)
     }
 
     @Test("every new shape survives an encode/decode round trip")

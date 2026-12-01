@@ -43,7 +43,7 @@ struct EncodeTests {
         #expect(abs(try #require(imported.ratio) - 250.0 / 15.0) < 0.0001)
         #expect(imported.waterTemperatureCelsius == 92)
         #expect(imported.pourSteps.count == 2)
-        #expect(imported.pourSteps.last?.cumulativeWaterGrams == 250)
+        #expect(imported.pourSteps.last?.cumulativeWater == .grams(250))
         #expect(imported.finishSeconds == 150)
     }
 

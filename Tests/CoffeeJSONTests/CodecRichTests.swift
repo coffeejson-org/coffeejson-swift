@@ -15,7 +15,7 @@ struct CodecRichTests {
           "finish_s":150}]}
         """#)
         #expect(r.pourSteps.map(\.atSeconds) == [0, 30, 75])
-        #expect(r.pourSteps.map(\.cumulativeWaterGrams) == [30, 150, 250])
+        #expect(r.pourSteps.map(\.cumulativeWater) == [.grams(30), .grams(150), .grams(250)])
         #expect(r.finishSeconds == 150)
     }
 
@@ -43,7 +43,7 @@ struct CodecRichTests {
         {"coffeejson":"1.0","recipes":[{"title":"x","coffee":{"value":15,"unit":"gram"},"water":{"value":250,"unit":"gram"},
           "steps":[{"at_s":0,"to_water":{"value":9999,"unit":"gram"}}]}]}
         """#)
-        #expect(r.pourSteps.first?.cumulativeWaterGrams == 9999)
+        #expect(r.pourSteps.first?.cumulativeWater == .grams(9999))
     }
 
     @Test("non-pour and untimed steps are surfaced read-only in order, never imported as pours")
@@ -80,7 +80,7 @@ struct CodecRichTests {
           "steps":[{"kind":"bloom","at_s":0,"to_water":{"value":45,"unit":"gram"},"label":"Bloom"}]}]}
         """#)
         #expect(r.pourSteps.map(\.atSeconds) == [0])
-        #expect(r.pourSteps.map(\.cumulativeWaterGrams) == [45])
+        #expect(r.pourSteps.map(\.cumulativeWater) == [.grams(45)])
         #expect(r.pourSteps.first?.label == "Bloom")
         #expect(r.readOnlySteps.isEmpty)
     }
@@ -91,7 +91,7 @@ struct CodecRichTests {
         {"coffeejson":"1.0","recipes":[{"title":"x","coffee":{"value":15,"unit":"gram"},"water":{"value":250,"unit":"gram"},
           "steps":[{"kind":"prep","at_s":10,"to_water":{"value":60,"unit":"gram"},"instruction":"pour to 60g while the kettle settles"}]}]}
         """#)
-        #expect(r.pourSteps.map(\.cumulativeWaterGrams) == [60])
+        #expect(r.pourSteps.map(\.cumulativeWater) == [.grams(60)])
         #expect(r.readOnlySteps.isEmpty)
     }
 
@@ -234,7 +234,7 @@ struct CodecRichTests {
         {"coffeejson":"1.0","recipes":[{"title":"x","coffee":{"value":15,"unit":"gram"},"water":{"value":250,"unit":"gram"},
           "steps":[{"kind":"pour","at_s":45,"to_water":{"min":200,"max":220,"unit":"gram"}}]}]}
         """#)
-        #expect(r.pourSteps.map(\.cumulativeWaterGrams) == [210])
+        #expect(r.pourSteps.map(\.cumulativeWater) == [.grams(210)])
         #expect(r.derivedQuantities.contains(.steps))
         #expect(r.readOnlySteps.isEmpty)
     }

@@ -165,8 +165,10 @@ extension Codec {
     /// is displayed rather than an error. Only a step that states nothing at all
     /// is dropped. Array order is preserved throughout.
     ///
-    /// `to_water` is carried through as **cumulative grams, exactly as sent**;
-    /// rescaling to a consumer's storage model is the consumer's job.
+    /// `to_water` is carried through as **cumulative water in the dimension it
+    /// was stated**: a mass in canonical grams, a volume in milliliters, never
+    /// one converted to the other. Rescaling to a consumer's storage model is the
+    /// consumer's job.
     private static func pourSteps(
         from steps: [Step]?
     ) -> (pours: [ImportedPourStep], readOnly: [ImportedReadOnlyStep], derivedPour: Bool) {
@@ -175,10 +177,10 @@ extension Codec {
         var readOnly: [ImportedReadOnlyStep] = []
         var derivedPour = false
         for step in steps {
-            if let at = step.atSeconds, let cumulativeGrams = step.toWater?.effectiveGrams {
+            if let at = step.atSeconds, let water = waterTarget(step.toWater) {
                 if step.toWater?.isWindow == true { derivedPour = true }
                 pours.append(ImportedPourStep(
-                    atSeconds: at, cumulativeWaterGrams: cumulativeGrams,
+                    atSeconds: at, cumulativeWater: water,
                     label: step.label, instruction: nonEmpty(step.instruction),
                     kind: step.kind,
                     actionDurationSeconds: step.actionDurationSeconds))
@@ -193,6 +195,13 @@ extension Codec {
             }
         }
         return (pours, readOnly, derivedPour)
+    }
+
+    private static func waterTarget(_ quantity: Quantity?) -> WaterTarget? {
+        guard let quantity else { return nil }
+        if let grams = quantity.effectiveGrams { return .grams(grams) }
+        if let milliliters = quantity.effectiveMilliliters { return .milliliters(milliliters) }
+        return nil
     }
 
     /// Trimmed human text, or `nil` when the document stated only whitespace: a

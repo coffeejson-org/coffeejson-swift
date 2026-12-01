@@ -67,7 +67,10 @@ print(recipe.coffeeGrams)             // 20.0 — canonical grams, whatever the 
 print(recipe.waterGrams ?? 0)         // 300.0
 print(recipe.ratio ?? 0)              // 15.0 — derived when the document states none
 for step in recipe.pourSteps {
-    print(step.atSeconds, step.cumulativeWaterGrams)   // 0.0 60.0 · 45.0 120.0 · …
+    switch step.cumulativeWater {
+    case .grams(let g): print(step.atSeconds, g, "g")         // 0.0 60.0 g · 45.0 120.0 g · …
+    case .milliliters(let ml): print(step.atSeconds, ml, "mL")
+    }
 }
 ```
 
@@ -136,7 +139,11 @@ shows a derived number must say so**, or show the window itself from `rawJSON`.
 Brew water is the one quantity a publisher can state by volume (`milliliter`),
 and no mass⇄volume conversion is defined. So `ImportedRecipe.waterGrams` is
 `nil` for a volume-stated recipe; `waterStatedByVolume` says that is what
-happened, and `waterMilliliters` carries the author's number.
+happened, and `waterMilliliters` carries the author's number. A pour step's
+`to_water` may be a volume too, so `ImportedPourStep.cumulativeWater` is a
+`WaterTarget`: `.grams` for a mass (an ounce arrives in grams) and
+`.milliliters` for a volume. A consumer that brews by mass writes the
+`.milliliters` case itself, and shows any value it converts as converted.
 
 ### A translation lines up with its steps, or it is discarded
 

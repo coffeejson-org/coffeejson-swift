@@ -39,7 +39,7 @@ struct ReadmeSamplesTests {
         #expect(recipe.waterGrams == 300)
         #expect(recipe.ratio == 15)
         #expect(recipe.pourSteps.map(\.atSeconds) == [0, 45])
-        #expect(recipe.pourSteps.map(\.cumulativeWaterGrams) == [60, 120])
+        #expect(recipe.pourSteps.map(\.cumulativeWater) == [.grams(60), .grams(120)])
     }
 
     @Test("an import failure names its kind, and a validation fault names none")

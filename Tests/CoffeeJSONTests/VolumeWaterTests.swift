@@ -2,11 +2,11 @@ import Foundation
 import Testing
 @testable import CoffeeJSON
 
-/// Volume-stated brew water (`milliliter` — legal on `water` only). No
-/// mass⇄volume conversion is defined, so such a recipe has a water and no mass
-/// for it: `waterGrams` and `ratio` are absent rather than zero, and the codec
-/// must *say* the water was stated by volume and surface the stated volume, so
-/// no consumer has to reverse-engineer the absence.
+/// Volume-stated brew water (`milliliter`, legal on `water` and on a step's
+/// `to_water`). No mass⇄volume conversion is defined, so such a recipe has a
+/// water and no mass for it: `waterGrams` and `ratio` are absent rather than
+/// zero, and the codec must *say* the water was stated by volume and surface the
+/// stated volume, so no consumer has to reverse-engineer the absence.
 struct VolumeWaterTests {
     private func recipe(_ waterJSON: String, extra: String = "") throws -> ImportedRecipe {
         let json = """
