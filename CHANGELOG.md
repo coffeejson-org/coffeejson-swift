@@ -5,6 +5,9 @@ Changes to `coffeejson-swift`. Changes to the format itself are in the
 
 ## [Unreleased]
 
+Version 2.0 changes this package's API; the `coffeejson` wire version it reads
+and writes is unchanged, still `1.1`.
+
 ### Changed
 
 - **Breaking.** A pour step keeps the dimension its `to_water` was stated in.

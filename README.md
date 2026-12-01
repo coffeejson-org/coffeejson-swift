@@ -32,7 +32,7 @@ server, open an issue.
 Add the package with Swift Package Manager. In `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/coffeejson-org/coffeejson-swift.git", from: "1.1.1")
+.package(url: "https://github.com/coffeejson-org/coffeejson-swift.git", from: "2.0.0")
 ```
 
 Then add the product to your target:
@@ -48,6 +48,8 @@ This package's version is independent of the `coffeejson` wire version a
 document declares; neither number moves the other. `Codec.currentVersion` is
 what an emit stamps, and `Codec.supportedMajorVersion` is the major this build
 reads.
+Version 2.0 changes this package's API; the `coffeejson` wire version it reads
+and writes is unchanged, still `1.1`.
 
 The package vends a second product, `CoffeeJSONSchemaTesting`. It is for test
 targets only, and [The package validates what it emits](#the-package-validates-what-it-emits-and-vends-that-gate)
