@@ -3,10 +3,10 @@
 Changes to `coffeejson-swift`. Changes to the format itself are in the
 [format's changelog](https://github.com/coffeejson-org/coffeejson/blob/main/CHANGELOG.md).
 
-## [Unreleased]
+## [2.0.0] — 2026-11-30
 
-Version 2.0 changes this package's API; the `coffeejson` wire version it reads
-and writes is unchanged, still `1.1`.
+Reads and writes CoffeeJSON 1.1. The major is this package's API: the
+`coffeejson` wire version it reads and writes is unchanged.
 
 ### Changed
 
