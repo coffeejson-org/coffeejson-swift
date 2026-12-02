@@ -4,8 +4,14 @@ import Foundation
 /// the envelope reading in `Codec.swift`. Unit canonicalization, required-field
 /// enforcement, window midpointing and step mapping live here.
 extension Codec {
+    // Not `.whitespacesAndNewlines`: it counts U+0085 and not U+FEFF, the reverse
+    // of the schema's `\s`, and a title is blank exactly when the schema's `\S` fails.
+    static let schemaWhitespace = CharacterSet.whitespacesAndNewlines
+        .subtracting(CharacterSet(charactersIn: "\u{0085}"))
+        .union(CharacterSet(charactersIn: "\u{FEFF}"))
+
     static func importedRecipe(from wire: Recipe) throws -> ImportedRecipe {
-        let title = (wire.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let title = (wire.title ?? "").trimmingCharacters(in: schemaWhitespace)
         guard !title.isEmpty else { throw ImportError.validation(.missingRequiredField("title")) }
 
         // Required, in canonical grams; an unrecognized unit reads as absent, and
@@ -207,7 +213,7 @@ extension Codec {
     /// Trimmed human text, or `nil` when the document stated only whitespace: a
     /// blank string states nothing, and `title` is trimmed on the same rule.
     private static func nonEmpty(_ text: String?) -> String? {
-        guard let trimmed = text?.trimmingCharacters(in: .whitespacesAndNewlines),
+        guard let trimmed = text?.trimmingCharacters(in: schemaWhitespace),
               !trimmed.isEmpty else { return nil }
         return trimmed
     }
@@ -255,7 +261,7 @@ extension Codec {
         guard let grind else { return nil }
         var parts: [String] = []
         if let gear = gearLabel(grind.grinder, labels) { parts.append(gear) }
-        if let setting = grind.setting?.trimmingCharacters(in: .whitespacesAndNewlines),
+        if let setting = grind.setting?.trimmingCharacters(in: schemaWhitespace),
            !setting.isEmpty {
             parts.append(setting)
         }
@@ -344,7 +350,7 @@ extension Codec {
     /// Attribution metadata never fails an import either way. The name is
     /// trimmed, like `title`.
     private static func importedParty(from wire: Party) -> ImportedParty? {
-        guard let name = wire.name?.trimmingCharacters(in: .whitespacesAndNewlines),
+        guard let name = wire.name?.trimmingCharacters(in: schemaWhitespace),
               !name.isEmpty else { return nil }
         return ImportedParty(name: name, url: wire.url, type: wire.type, role: wire.role)
     }

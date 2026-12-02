@@ -187,6 +187,45 @@ struct CodecTests {
         }
     }
 
+    @Test("a title is blank by the schema's whitespace, so a byte order mark alone is blank",
+          arguments: [#"\uFEFF"#, #" \uFEFF\u3000\u2028\u000B"#])
+    func rejectsTitleBlankBySchemaWhitespace(_ title: String) {
+        #expect(throws: ImportError.validation(.missingRequiredField("title"))) {
+            try decodeRecipe(#"{"coffeejson":"1.2","recipes":[{"title":"\#(title)","coffee":{"value":15,"unit":"gram"},"water":{"value":250,"unit":"gram"}}]}"#)
+        }
+    }
+
+    @Test("a next-line character is not whitespace to the schema, so a title of one is kept")
+    func keepsTitleOfNextLine() throws {
+        let r = try decodeRecipe(#"{"coffeejson":"1.2","recipes":[{"title":"\u0085","coffee":{"value":15,"unit":"gram"},"water":{"value":250,"unit":"gram"}}]}"#)
+        #expect(r.title == "\u{0085}")
+    }
+
+    @Test("other human text is trimmed by the schema's whitespace too",
+          arguments: [(#"\uFEFF"#, false), (#"\u0085"#, true)])
+    func trimsHumanTextBySchemaWhitespace(_ testCase: (text: String, kept: Bool)) throws {
+        let r = try decodeRecipe(#"""
+        {"coffeejson":"1.2","recipes":[{"title":"x","coffee":{"value":15,"unit":"gram"},"water":{"value":250,"unit":"gram"},
+          "author":{"name":"\#(testCase.text)"},"grind":{"setting":"\#(testCase.text)"},
+          "steps":[{"at_s":0,"to_water":{"value":50,"unit":"gram"},"instruction":"\#(testCase.text)"}]}]}
+        """#)
+        #expect((r.author?.name == "\u{0085}") == testCase.kept)
+        #expect((r.grindDescription == "\u{0085}") == testCase.kept)
+        #expect((r.pourSteps.first?.instruction == "\u{0085}") == testCase.kept)
+        if !testCase.kept {
+            #expect(r.author == nil)
+            #expect(r.grindDescription == nil)
+            #expect(r.pourSteps.first?.instruction == nil)
+        }
+    }
+
+    @Test("the smallest valid document, one bean with no fields, imports")
+    func oneEmptyBeanImports() throws {
+        let document = try decodeDocument(#"{"coffeejson":"1.2","beans":[{}]}"#)
+        #expect(document.beans.count == 1)
+        #expect(document.recipes.isEmpty)
+    }
+
     @Test("the format's blank-title fixture is rejected as a missing title",
           .enabled(if: SchemaSource.file(at: "fixtures/invalid/title-blank.json") != nil))
     func rejectsBlankTitleFixture() throws {

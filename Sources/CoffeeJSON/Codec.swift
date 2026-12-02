@@ -13,7 +13,7 @@ public enum Codec {
 
     /// The version this build **emits**, stamped into every document `encode`
     /// produces. Its major is ``supportedMajorVersion``.
-    public static let currentVersion = "1.1"
+    public static let currentVersion = "1.2"
 
     /// The format's reserved media type — the `Content-Type` and `Accept` a
     /// CoffeeJSON document travels under. Registration awaits publication; until

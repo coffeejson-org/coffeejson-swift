@@ -116,6 +116,39 @@ struct SchemaValidatorTests {
         #expect(errors.contains { $0.contains("title") && $0.contains("pattern") }, "\(name): \(errors)")
     }
 
+    private static func recipe(title: String, localizedTitle: String? = nil) -> [String: Any] {
+        var recipe: [String: Any] = [
+            "title": title, "lang": "ja",
+            "coffee": ["value": 15, "unit": "gram"], "water": ["value": 250, "unit": "gram"],
+        ]
+        if let localizedTitle { recipe["localizations"] = ["en": ["title": localizedTitle]] }
+        return ["coffeejson": "1.2", "recipes": [recipe]]
+    }
+
+    // Built in Swift, not parsed: JSONSerialization drops a string's leading U+FEFF.
+    static let schemaWhitespaceTitles: [(title: String, localizedTitle: String?, valid: Bool)] = [
+        ("\u{FEFF}", nil, false),
+        ("x", "\u{FEFF}", false),
+        ("\u{0085}", nil, true),
+        ("x", "\u{0085}", true),
+        ("\u{000B}\u{2028}", nil, false),
+        ("\u{3000}", nil, false),
+    ]
+
+    @Test("a pattern's \\s and \\S mean the schema's whitespace, not the platform regex engine's",
+          .enabled(if: SchemaSource.isAvailable), arguments: schemaWhitespaceTitles)
+    func patternWhitespaceIsTheSchemas(_ testCase: (title: String, localizedTitle: String?, valid: Bool)) throws {
+        let errors = try validator().validate(
+            Self.recipe(title: testCase.title, localizedTitle: testCase.localizedTitle))
+        #expect(errors.isEmpty == testCase.valid, "\(errors)")
+    }
+
+    @Test("the smallest valid document, one bean with no fields, is accepted",
+          .enabled(if: SchemaSource.isAvailable))
+    func acceptsOneEmptyBean() throws {
+        #expect(try validator().validate(try object(#"{"coffeejson":"1.2","beans":[{}]}"#)).isEmpty)
+    }
+
     @Test("every fixture the corpus accepts is accepted here", .enabled(if: SchemaSource.isAvailable))
     func acceptsValidFixtures() throws {
         let directory = try #require(SchemaSource.file(at: "fixtures/valid"))

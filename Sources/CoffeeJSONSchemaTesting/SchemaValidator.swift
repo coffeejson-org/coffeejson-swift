@@ -201,7 +201,7 @@ public struct SchemaValidator {
             errors.append("\(path): not the const value")
         }
         if let pattern = schema["pattern"] as? String, let string = instance as? String, !isBoolean(instance),
-           (try? NSRegularExpression(pattern: pattern))?
+           (try? NSRegularExpression(pattern: Self.ecmaWhitespace(in: pattern)))?
                .firstMatch(in: string, range: NSRange(string.startIndex..., in: string)) == nil {
             errors.append("\(path): does not match pattern")
         }
@@ -233,6 +233,31 @@ public struct SchemaValidator {
     /// RFC 3986 `URI`, plus a required `/` or `:`: ajv-formats' check, which the
     /// harness runs, copied under the MIT terms in `NOTICE`. It ends on `\z` where
     /// the original ends on `$`, because ICU's `$` also matches before a final newline.
+    /// `pattern` with each `\s` and `\S` outside a bracket expression spelled as
+    /// the schema's ECMA-262 whitespace class.
+    // ICU's `\s` counts U+0085 and not U+FEFF, the reverse of ECMA-262's, which
+    // the schema's patterns are written in.
+    private static func ecmaWhitespace(in pattern: String) -> String {
+        let whitespace = #"\t\n\u000B\f\r\p{Zs}\u2028\u2029\uFEFF"#
+        var result = ""
+        var inBrackets = false
+        var characters = pattern.makeIterator()
+        while let character = characters.next() {
+            guard character == "\\", let escaped = characters.next() else {
+                if character == "[" { inBrackets = true }
+                if character == "]" { inBrackets = false }
+                result.append(character)
+                continue
+            }
+            switch (escaped, inBrackets) {
+            case ("s", false): result += "[\(whitespace)]"
+            case ("S", false): result += "[^\(whitespace)]"
+            default: result += "\\\(escaped)"
+            }
+        }
+        return result
+    }
+
     private static func isURI(_ string: String) -> Bool {
         guard string.contains("/") || string.contains(":") else { return false }
         return uriExpression.firstMatch(in: string, range: NSRange(string.startIndex..., in: string)) != nil

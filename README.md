@@ -7,7 +7,7 @@ framework (see Platforms), and it has no app-specific types.
 
 The module name is `CoffeeJSON`.
 
-Spec: the CoffeeJSON v1.1 specification at https://coffeejson.org
+Spec: the CoffeeJSON v1.2 specification at https://coffeejson.org
 (repo: https://github.com/coffeejson-org/coffeejson).
 
 ## Platforms
@@ -48,8 +48,7 @@ This package's version is independent of the `coffeejson` wire version a
 document declares; neither number moves the other. `Codec.currentVersion` is
 what an emit stamps, and `Codec.supportedMajorVersion` is the major this build
 reads.
-Version 2.0 changes this package's API; the `coffeejson` wire version it reads
-and writes is unchanged, still `1.1`.
+This build writes `1.2` and reads every `1.x` document.
 
 The package vends a second product, `CoffeeJSONSchemaTesting`. It is for test
 targets only, and [The package validates what it emits](#the-package-validates-what-it-emits-and-vends-that-gate)
@@ -85,7 +84,7 @@ which names a field instead.
 
 ## What this package models
 
-This package models every field the published 1.1 schema declares, on every
+This package models every field the 1.2 schema declares, on every
 object it defines: `Document` · `Generator` · `Recipe` · `Grind` · `Step` ·
 `Bean` · `Origin` · `OriginItem` · `Altitude` · `RestDays` · `Tasting` ·
 `PerceivedAxes` · `MeasuredCup` · `Gear` · `Party` · `Filter` · `Addition` ·
