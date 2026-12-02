@@ -32,7 +32,7 @@ server, open an issue.
 Add the package with Swift Package Manager. In `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/coffeejson-org/coffeejson-swift.git", from: "2.1.0")
+.package(url: "https://github.com/coffeejson-org/coffeejson-swift.git", from: "2.1.1")
 ```
 
 Then add the product to your target:
