@@ -230,9 +230,6 @@ public struct SchemaValidator {
         return errors
     }
 
-    /// RFC 3986 `URI`, plus a required `/` or `:`: ajv-formats' check, which the
-    /// harness runs, copied under the MIT terms in `NOTICE`. It ends on `\z` where
-    /// the original ends on `$`, because ICU's `$` also matches before a final newline.
     /// `pattern` with each `\s` and `\S` outside a bracket expression spelled as
     /// the schema's ECMA-262 whitespace class.
     // ICU's `\s` counts U+0085 and not U+FEFF, the reverse of ECMA-262's, which
@@ -258,6 +255,9 @@ public struct SchemaValidator {
         return result
     }
 
+    /// RFC 3986 `URI`, plus a required `/` or `:`: ajv-formats' check, which the
+    /// harness runs, copied under the MIT terms in `NOTICE`. It ends on `\z` where
+    /// the original ends on `$`, because ICU's `$` also matches before a final newline.
     private static func isURI(_ string: String) -> Bool {
         guard string.contains("/") || string.contains(":") else { return false }
         return uriExpression.firstMatch(in: string, range: NSRange(string.startIndex..., in: string)) != nil

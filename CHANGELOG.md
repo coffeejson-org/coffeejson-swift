@@ -5,33 +5,19 @@ Changes to `coffeejson-swift`. Changes to the format itself are in the
 
 ## [2.1.0] — 2026-12-01
 
-Reads and writes CoffeeJSON 1.2.
+Writes CoffeeJSON 1.2: `Codec.currentVersion` is `"1.2"`, and `Codec.encode`
+stamps it.
 
 ### Changed
 
-- `Codec.currentVersion` is `"1.2"`, so both `Codec.encode` overloads stamp
-  `1.2`. Every 1.x document still imports.
-- A recipe title is blank when it holds only the whitespace that the schema's
-  `\S` pattern reads, which 1.2 makes invalid. A title of U+FEFF alone now
-  fails the import as a missing title. A title of U+0085 alone is a title and
-  imports. The import trims a credit's name, a grind setting and other human
-  text by the same rule.
+- A recipe title of U+FEFF alone now fails the import as a missing title, and
+  one of U+0085 alone imports: whitespace is the set the schema's `\S` reads.
+  The import trims other human text by the same rule.
 
 ### Fixed
 
-- `SchemaValidator` reads `\s` and `\S` in a `pattern` as ECMA-262 does, the
-  dialect the schema's patterns are written in. It accepted a title of U+FEFF
-  alone and refused a title of U+0085 alone, the reverse of the schema.
-
-### Added
-
-- The test suite pins 1.2's smallest valid document, one bean with no fields:
-  it imports, and `SchemaValidator` accepts it.
-
-The other rules 1.2 adds or corrects already hold in 2.0.0: a blank recipe title,
-the gear registry's renamed ids and removed aliases, a share-link payload in
-either Base64 alphabet with ASCII whitespace, and the 8192-byte cap on a
-decompressed payload.
+- `SchemaValidator` reads `\s` and `\S` in a `pattern` as ECMA-262 does. It
+  accepted a title of U+FEFF alone and refused one of U+0085 alone.
 
 ## [2.0.0] — 2026-11-30
 
