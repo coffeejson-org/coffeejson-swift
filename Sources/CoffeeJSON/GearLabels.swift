@@ -1,12 +1,14 @@
 // GENERATED from the gear registry by scripts/gen-gear-labels.mjs — do not edit by hand.
 //
-// A document naming registered gear carries no display string of its own, so a
-// consumer supplies one. Aliases resolve to the label of the id they name.
+// A document naming registered gear need carry no display string of its own, so a
+// consumer supplies one. Aliases resolve to the label and names of the id they name.
 
-/// The gear registry's neutral display labels, for rendering a known `Gear/id`.
+/// The gear registry's display names, for rendering a known `Gear/id`.
 public enum GearLabels {
-    /// Every id and alias the registry carries, keyed by language tag. `en` is the
-    /// only tag it can supply today, because it states one label per entry.
+    /// Names keyed by language tag. `en` holds the registry's neutral label for
+    /// every id and alias. Every other tag holds only the names a maker publishes in
+    /// that language, so it is read through ``forLanguage(_:)``, which falls back to
+    /// `en` for each id it lacks.
     public static let byLanguage: [String: [String: String]] = [
         "en": [
             "1zpresso-diamond-a": "1Zpresso Diamond A",
@@ -325,16 +327,30 @@ public enum GearLabels {
             "xbloom-studio": "xBloom Studio",
             "zerno-z1": "Zerno Z1",
         ],
+        "ja": [
+            "hario-pegasus": "ペガサス ドリッパー",
+            "hario-siphon-technica": "テクニカ",
+            "hario-switch": "浸漬式ドリッパー スイッチ",
+            "hario-syphon-next": "コーヒーサイフォン　ネクスト",
+            "hario-syphon-technica": "テクニカ",
+            "hario-v60": "V60透過ドリッパー",
+            "hario-v60-mugen": "V60 1回抽出ドリッパー MUGEN",
+            "hario-v60-neo": "V60 ドリッパー NEO",
+            "hario-v60-switch": "浸漬式ドリッパー スイッチ",
+            "torch-donut": "ドーナツドリッパー",
+            "torch-mountain": "マウンテンドリッパー",
+        ],
     ]
 
-    /// The labels for a language tag. `ja-JP` narrows to `ja` before falling back
-    /// to `en`. The tag is the *consumer's* locale, never a document's `lang`: the
-    /// same gear reads the same way whatever language the document was written in.
+    /// The names for a language tag: the registry's label for every id, with the
+    /// maker's own name in that language over it where the registry has one.
+    /// `ja-JP` narrows to `ja`, and no tag gives the labels alone. The tag is the
+    /// *consumer's* locale, never a document's `lang`: the same gear reads the same
+    /// way whatever language the document was written in.
     public static func forLanguage(_ tag: String? = nil) -> [String: String] {
-        if let tag {
-            if let exact = byLanguage[tag] { return exact }
-            if let base = byLanguage[String(tag.prefix { $0 != "-" })] { return base }
-        }
-        return byLanguage["en"] ?? [:]
+        let labels = byLanguage["en"] ?? [:]
+        guard let tag else { return labels }
+        let names = byLanguage[tag] ?? byLanguage[String(tag.prefix { $0 != "-" })] ?? [:]
+        return labels.merging(names) { _, name in name }
     }
 }

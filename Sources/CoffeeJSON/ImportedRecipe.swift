@@ -70,6 +70,9 @@ public struct ImportedRecipe: Equatable, Hashable, Sendable {
     public var grindDescription: String?
     /// The grinder as the document states it. Read it the same way as ``brewer``.
     public var grinder: Gear?
+    /// The grinder's setting as the document states it, e.g. `22 clicks`: the
+    /// middle term of ``grindDescription``.
+    public var grindSetting: String?
     /// Qualitative grind size, verbatim — read it through ``KnownGrindSize``.
     /// Kept out of ``grindDescription`` because it is a vocabulary token a
     /// consumer localizes, not prose the sender wrote.
@@ -145,6 +148,7 @@ public struct ImportedRecipe: Equatable, Hashable, Sendable {
         filter: Filter? = nil,
         grindDescription: String? = nil,
         grinder: Gear? = nil,
+        grindSetting: String? = nil,
         grindSize: String? = nil,
         pourSteps: [ImportedPourStep] = [],
         finishSeconds: Double? = nil,
@@ -181,6 +185,7 @@ public struct ImportedRecipe: Equatable, Hashable, Sendable {
         self.filter = filter
         self.grindDescription = grindDescription
         self.grinder = grinder
+        self.grindSetting = grindSetting
         self.grindSize = grindSize
         self.pourSteps = pourSteps
         self.finishSeconds = finishSeconds
@@ -332,5 +337,20 @@ extension DerivedQuantities {
     /// stay visible as different.
     mutating func insert(_ member: DerivedQuantities, ifWindow quantity: Quantity?) {
         if quantity?.isWindow == true { insert(member) }
+    }
+}
+
+extension ImportedRecipe {
+    /// ``brewerLabel`` composed for a reader's language tag when it is drawn.
+    /// A `nil` tag returns what ``brewerLabel`` holds.
+    public func brewerLabel(forLanguage tag: String?) -> String? {
+        brewer?.displayLabel(forLanguage: tag)
+    }
+
+    /// ``grindDescription`` composed for a reader's language tag when it is
+    /// drawn. A `nil` tag returns what ``grindDescription`` holds.
+    public func grindDescription(forLanguage tag: String?) -> String? {
+        Grind(grinder: grinder, setting: grindSetting, micronsApprox: micronsApprox)
+            .displayDescription(forLanguage: tag)
     }
 }

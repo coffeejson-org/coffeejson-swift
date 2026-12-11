@@ -138,6 +138,7 @@ extension Codec {
             filter: wire.filter,
             grindDescription: grindDescription(wire.grind, labels),
             grinder: wire.grind?.grinder,
+            grindSetting: wire.grind?.setting,
             grindSize: wire.grind?.size,
             pourSteps: pours,
             finishSeconds: wire.finishSeconds,
@@ -257,7 +258,7 @@ extension Codec {
     /// The sender's grind composed into one display string, e.g. "Comandante
     /// C40, 22 clicks (~700µm)". Grinder scales are not portable, so this is
     /// shown as written and never converted.
-    private static func grindDescription(_ grind: Grind?, _ labels: [String: String]) -> String? {
+    static func grindDescription(_ grind: Grind?, _ labels: [String: String]) -> String? {
         guard let grind else { return nil }
         var parts: [String] = []
         if let gear = gearLabel(grind.grinder, labels) { parts.append(gear) }

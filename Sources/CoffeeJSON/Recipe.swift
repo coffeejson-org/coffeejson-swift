@@ -211,6 +211,25 @@ extension Gear {
     ) -> String? {
         Codec.gearLabel(self, labels)
     }
+
+    /// This gear as one display string for a reader's language tag, such as
+    /// `ja` or `ja-JP`: the name its maker publishes in that language where the
+    /// registry has one, else the registry's label, else the stated `label`,
+    /// then `brand` and `model`, then the id, with ``variant`` beside it. A `nil`
+    /// tag gives the registry's labels alone.
+    public func displayLabel(forLanguage tag: String?) -> String? {
+        Codec.gearLabel(self, GearLabels.forLanguage(tag))
+    }
+}
+
+extension Grind {
+    /// The grind as one display string for a reader's language tag, e.g.
+    /// "Comandante C40, 22 clicks (~700µm)": the grinder named as
+    /// ``Gear/displayLabel(forLanguage:)`` names it, then the setting as
+    /// written, then the microns.
+    public func displayDescription(forLanguage tag: String? = nil) -> String? {
+        Codec.grindDescription(self, GearLabels.forLanguage(tag))
+    }
 }
 
 /// The brew filter. Material is the part that affects the cup: paper retains

@@ -8,8 +8,24 @@ Changes to `coffeejson-swift`. Changes to the format itself are in the
 Writes CoffeeJSON 1.3: `Codec.currentVersion` is `"1.3"`, and `Codec.encode`
 stamps it.
 
+### Added
+
+- A consumer composes gear text when it draws it, for its reader's language:
+  `Gear.displayLabel(forLanguage:)`, `Grind.displayDescription(forLanguage:)`,
+  and `ImportedRecipe.brewerLabel(forLanguage:)` and
+  `grindDescription(forLanguage:)`. Each shows the name a maker publishes in
+  that language where the registry has one, else what it showed before. With
+  no tag they return what `brewerLabel` and `grindDescription` hold.
+- `ImportedRecipe.grindSetting`, the grind's `setting` as the document states
+  it.
+- `GearLabels.byLanguage` carries the registry's `names`: today nine brewers
+  with a Japanese name.
+
 ### Changed
 
+- `GearLabels.forLanguage(_:)` returns every label with the maker's names in
+  that language over them, so `ja` now differs from `en` where the registry
+  has a Japanese name.
 - `Codec.encode` writes the registry's `label` beside a registered gear `id`
   that states none, on a recipe's brewer, basket and grinder, so a reader
   whose registry lacks the `id` still shows a name. A label the caller wrote

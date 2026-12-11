@@ -154,7 +154,63 @@ struct GearTests {
     @Test("an alias resolves to the label of the id it names, and a tag narrows")
     func aliasesResolveAndTagsNarrow() {
         #expect(Gear(id: "sage-bambino").displayLabel() == "Breville Bambino")
-        #expect(GearLabels.forLanguage("ja-JP") == GearLabels.forLanguage("en"))
+        #expect(GearLabels.forLanguage("ja-JP") == GearLabels.forLanguage("ja"))
         #expect(GearLabels.forLanguage() == GearLabels.forLanguage("en"))
+        #expect(GearLabels.forLanguage("fr") == GearLabels.forLanguage("en"))
+    }
+
+    @Test("a language tag shows the maker's own name where the registry has one, and the label elsewhere")
+    func makerNamesForALanguage() {
+        let ja = GearLabels.forLanguage("ja")
+        #expect(ja["hario-v60"] == "V60透過ドリッパー")
+        #expect(ja["hario-v60-switch"] == "浸漬式ドリッパー スイッチ")
+        #expect(ja["comandante-c40"] == "Comandante C40")
+        #expect(ja.count == GearLabels.forLanguage().count)
+
+        #expect(Gear(id: "hario-v60", variant: "02").displayLabel(forLanguage: "ja-JP") == "V60透過ドリッパー 02")
+        #expect(Gear(id: "hario-v60", variant: "02").displayLabel(forLanguage: "en") == "Hario V60 02")
+        #expect(Gear(id: "hario-v60", label: "Hario V60").displayLabel(forLanguage: "ja") == "V60透過ドリッパー")
+        #expect(Gear(id: "comandante-c40").displayLabel(forLanguage: "ja") == "Comandante C40")
+    }
+
+    @Test("gear the registry does not name falls back in order under a language tag")
+    func unregisteredGearFallsBackUnderATag() {
+        #expect(Gear(id: "custom", brand: "Acme", model: "Mill", label: "Bench mill")
+            .displayLabel(forLanguage: "ja") == "Bench mill")
+        #expect(Gear(id: "custom", brand: "Acme", model: "Mill").displayLabel(forLanguage: "ja") == "Acme Mill")
+        #expect(Gear(id: "not-registered", variant: "02").displayLabel(forLanguage: "ja") == "not-registered 02")
+        #expect(Gear(id: "custom").displayLabel(forLanguage: "ja") == nil)
+    }
+
+    @Test("an imported recipe composes its brewer and grind lines for a tag when drawn")
+    func importedRecipeComposesForATag() throws {
+        let r = try decodeRecipe(#"""
+        {"coffeejson":"1.3","recipes":[{"title":"V60","coffee":{"value":20,"unit":"gram"},"water":{"value":300,"unit":"gram"},
+          "brewer":{"id":"hario-v60","variant":"02"},"grind":{"grinder":{"id":"comandante-c40"},"setting":"22 clicks","microns_approx":700}}]}
+        """#)
+        #expect(r.grindSetting == "22 clicks")
+        #expect(r.brewerLabel(forLanguage: "ja") == "V60透過ドリッパー 02")
+        #expect(r.brewerLabel(forLanguage: nil) == "Hario V60 02")
+        #expect(r.grindDescription(forLanguage: "ja") == "Comandante C40, 22 clicks (~700µm)")
+        #expect(r.grindDescription(forLanguage: nil) == r.grindDescription)
+    }
+
+    @Test("with no tag, the composed lines equal the decoded ones for every valid fixture",
+          .enabled(if: SchemaSource.file(at: "fixtures/valid") != nil))
+    func noTagParityOverFixtures() throws {
+        let dir = try #require(SchemaSource.file(at: "fixtures/valid"))
+        let files = try FileManager.default.contentsOfDirectory(atPath: dir.path)
+            .filter { $0.hasSuffix(".json") }
+        var recipes = 0
+        for file in files {
+            guard let document = try? Codec.decodeDocument(Data(contentsOf: dir.appendingPathComponent(file)))
+            else { continue }
+            for recipe in document.recipes {
+                recipes += 1
+                #expect(recipe.brewerLabel(forLanguage: nil) == recipe.brewerLabel, "\(file)")
+                #expect(recipe.grindDescription(forLanguage: nil) == recipe.grindDescription, "\(file)")
+            }
+        }
+        #expect(recipes > 0)
     }
 }
