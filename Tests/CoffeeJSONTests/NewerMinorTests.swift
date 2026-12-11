@@ -27,32 +27,52 @@ struct NewerMinorTests {
         return document
     }
 
-    @Test("a valid fixture stamped 1.3 imports exactly as it does at 1.0",
+    @Test("a valid fixture stamped 1.4 imports exactly as it does at 1.0",
           .enabled(if: SchemaSource.file(at: "fixtures/valid/full-bean-and-recipe.json") != nil))
     func fixtureAtNewerMinor() throws {
         let original = try Self.fixture("full-bean-and-recipe")
         let baseline = try Codec.decodeDocument(Data(original.utf8))
-        let newer = try Codec.decodeDocument(try Self.declaring("1.3", in: original))
+        let newer = try Codec.decodeDocument(try Self.declaring("1.4", in: original))
         #expect(newer == baseline)
         #expect(!newer.beans.isEmpty && !newer.recipes.isEmpty)
     }
 
-    @Test("a valid fixture stamped 1.3 survives an encode and a second decode",
+    /// The imported view as an encode leaves it: registered gear gains the
+    /// registry's label where the document stated none.
+    private static func labeled(_ document: ImportedDocument) -> ImportedDocument {
+        let labels = GearLabels.forLanguage()
+        func label(_ gear: Gear?) -> Gear? {
+            guard var gear, gear.label == nil, let id = gear.id, let name = labels[id] else { return gear }
+            gear.label = name
+            return gear
+        }
+        var document = document
+        document.recipes = document.recipes.map {
+            var r = $0
+            r.brewer = label(r.brewer)
+            r.basket = label(r.basket)
+            r.grinder = label(r.grinder)
+            return r
+        }
+        return document
+    }
+
+    @Test("a valid fixture stamped 1.4 survives an encode and a second decode",
           .enabled(if: SchemaSource.file(at: "fixtures/valid/full-bean-and-recipe.json") != nil))
     func fixtureAtNewerMinorRoundTrips() throws {
-        let data = try Self.declaring("1.3", in: try Self.fixture("full-bean-and-recipe"))
+        let data = try Self.declaring("1.4", in: try Self.fixture("full-bean-and-recipe"))
         let first = try Codec.decodeDocument(data)
         let wire = try JSONDecoder().decode(Document.self, from: data)
         let emitted = try Codec.encode(wire)
         let second = try Codec.decodeDocument(emitted)
-        #expect(Self.modeled(second) == Self.modeled(first))
+        #expect(Self.modeled(second) == Self.labeled(Self.modeled(first)))
     }
 
-    @Test("a bag fixture stamped 1.3 imports with its form and origin",
+    @Test("a bag fixture stamped 1.4 imports with its form and origin",
           .enabled(if: SchemaSource.file(at: "fixtures/valid/form-drip-bag.json") != nil))
     func bagFixtureAtNewerMinor() throws {
         let document = try Codec.decodeDocument(
-            try Self.declaring("1.3", in: try Self.fixture("form-drip-bag")))
+            try Self.declaring("1.4", in: try Self.fixture("form-drip-bag")))
         let bean = try #require(document.beans.first)
         #expect(bean.name == "Nano Challa")
         #expect(bean.form == "drip_bag")

@@ -132,6 +132,25 @@ struct GearTests {
         #expect(gear.displayLabel(using: [:]) == "hario-v60 02")
     }
 
+    @Test("an encode writes the registry's label beside a registered id that states none")
+    func encodeLabelsRegisteredGear() throws {
+        let recipe = Recipe(
+            title: "V60",
+            brewer: Gear(id: "hario-v60", variant: "02"),
+            grind: Grind(grinder: Gear(id: "custom", label: "Bench mill"), setting: "12"),
+            basket: Gear(id: "vst-precision", label: "My basket"))
+        let data = try Codec.encode(Document(version: Codec.currentVersion, recipes: [recipe]))
+        let emitted = try #require(try JSONDecoder().decode(Document.self, from: data).recipes?.first)
+        #expect(emitted.brewer == Gear(id: "hario-v60", variant: "02", label: "Hario V60"))
+        #expect(emitted.basket == Gear(id: "vst-precision", label: "My basket"))
+        #expect(emitted.grind?.grinder == Gear(id: "custom", label: "Bench mill"))
+
+        let unregistered = Recipe(title: "x", brewer: Gear(id: "not-registered"))
+        let other = try Codec.encode(Document(version: Codec.currentVersion, recipes: [unregistered]))
+        #expect(try JSONDecoder().decode(Document.self, from: other).recipes?.first?.brewer
+            == Gear(id: "not-registered"))
+    }
+
     @Test("an alias resolves to the label of the id it names, and a tag narrows")
     func aliasesResolveAndTagsNarrow() {
         #expect(Gear(id: "sage-bambino").displayLabel() == "Breville Bambino")

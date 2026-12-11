@@ -13,7 +13,7 @@ public enum Codec {
 
     /// The version this build **emits**, stamped into every document `encode`
     /// produces. Its major is ``supportedMajorVersion``.
-    public static let currentVersion = "1.2"
+    public static let currentVersion = "1.3"
 
     /// The format's reserved media type — the `Content-Type` and `Accept` a
     /// CoffeeJSON document travels under. Registration awaits publication; until
@@ -36,7 +36,9 @@ public enum Codec {
         // envelope once said.
         document.version = currentVersion
         document.beans = document.beans?.map { normalizingLinkKeys($0, LinkingKeys.bean) }
-        document.recipes = document.recipes?.map { normalizingLinkKeys($0, LinkingKeys.recipe) }
+        document.recipes = document.recipes?.map {
+            labelingRegisteredGear(normalizingLinkKeys($0, LinkingKeys.recipe))
+        }
         document.tastings = document.tastings?.map { normalizingLinkKeys($0, LinkingKeys.tasting) }
         do {
             return try JSONEncoder().encode(document)
@@ -269,6 +271,27 @@ extension Codec {
                 element[keyPath: link.property]?.precomposedStringWithCanonicalMapping
         }
         return element
+    }
+
+    /// A recipe whose registered gear carries the registry's `label` where the
+    /// caller wrote none, so a reader whose registry lacks the `id` still shows a
+    /// name. A stated label is the producer's and is left as written.
+    static func labelingRegisteredGear(_ recipe: Recipe) -> Recipe {
+        let labels = GearLabels.forLanguage()
+        func labeled(_ gear: Gear?) -> Gear? {
+            guard var gear, gear.label?.isEmpty ?? true,
+                  let id = gear.id, let label = labels[id] else { return gear }
+            gear.label = label
+            return gear
+        }
+        var recipe = recipe
+        recipe.brewer = labeled(recipe.brewer)
+        recipe.basket = labeled(recipe.basket)
+        if var grind = recipe.grind {
+            grind.grinder = labeled(grind.grinder)
+            recipe.grind = grind
+        }
+        return recipe
     }
 
     /// A merged element with its linking keys in NFC — the overlay path, where

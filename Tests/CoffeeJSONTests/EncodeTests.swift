@@ -85,7 +85,7 @@ struct EncodeTests {
     @Test("the version is stamped under the `coffeejson` envelope key")
     func stampsVersionKey() throws {
         let json = String(decoding: try Codec.encode(document()), as: UTF8.self)
-        #expect(json.contains(#""coffeejson":"1.2""#))
+        #expect(json.contains(#""coffeejson":"1.3""#))
     }
 
     /// A quantity carrying a value JSON cannot write. Reachable from public API:

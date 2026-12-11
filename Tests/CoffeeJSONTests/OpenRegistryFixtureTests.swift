@@ -20,7 +20,7 @@ struct OpenRegistryFixtureTests {
         let document = try Codec.decodeDocument(try fixture())
 
         let recipe = try #require(document.recipes.first)
-        #expect(recipe.pourSteps.map(\.cumulativeWater) == [.grams(60)])
+        #expect(recipe.pourSteps.map(\.cumulativeWater) == [.grams(320)])
         let addition = try #require(recipe.additions.first)
         #expect(addition.type == "oat_milk")
         #expect(KnownAdditionType(rawValue: addition.type) == nil)

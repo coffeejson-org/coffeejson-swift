@@ -173,8 +173,9 @@ public enum KnownBrewMethod: String, Sendable, Equatable, CaseIterable {
 /// an unknown `id`: it uses `label`, then `brand` and `model`, then the id.
 ///
 /// For a known `id`, the registry gives the brand and model, so a producer
-/// omits them and writes only ``variant``. Render one with
-/// ``displayLabel(using:)``.
+/// omits them and writes ``variant`` and ``label``: the label is what a reader
+/// whose registry lacks the `id` shows. ``Codec/encode(_:)`` fills an absent
+/// label from the registry. Render one with ``displayLabel(using:)``.
 public struct Gear: Codable, Sendable, Equatable, Hashable {
     public var id: String?
     /// The brand, for gear that is not in the registry.

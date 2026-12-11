@@ -3,6 +3,18 @@
 Changes to `coffeejson-swift`. Changes to the format itself are in the
 [format's changelog](https://github.com/coffeejson-org/coffeejson/blob/main/CHANGELOG.md).
 
+## [Unreleased]
+
+Writes CoffeeJSON 1.3: `Codec.currentVersion` is `"1.3"`, and `Codec.encode`
+stamps it.
+
+### Changed
+
+- `Codec.encode` writes the registry's `label` beside a registered gear `id`
+  that states none, on a recipe's brewer, basket and grinder, so a reader
+  whose registry lacks the `id` still shows a name. A label the caller wrote
+  is emitted as written.
+
 ## [2.1.0] — 2026-12-01
 
 Writes CoffeeJSON 1.2: `Codec.currentVersion` is `"1.2"`, and `Codec.encode`

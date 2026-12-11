@@ -26,7 +26,7 @@ jobs:
           # an unpinned spec, every upstream schema commit re-judges this repo
           # and no commit is reproducibly anything. Bump it deliberately, in a
           # commit that also carries whatever the new schema asks of this code.
-          ref: 39379ad245a05b8759e02b3a4fa2300060a94dd5
+          ref: 1c2ae95acc452a7f57532c7b0fbb98e0e26d061d
           path: coffeejson
       - run: swift build
         working-directory: coffeejson-swift
@@ -49,7 +49,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: coffeejson-org/coffeejson
-          ref: 39379ad245a05b8759e02b3a4fa2300060a94dd5   # the same pin the test job reads; bump both together
+          ref: 1c2ae95acc452a7f57532c7b0fbb98e0e26d061d   # the same pin the test job reads; bump both together
           path: coffeejson
       - uses: actions/setup-node@v4
         with:
