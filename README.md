@@ -29,7 +29,14 @@ server, open an issue.
 
 ## Installation
 
-Add the package with Swift Package Manager. In `Package.swift`:
+Add the package with Swift Package Manager. In `Package.swift`, state each
+platform you build for, at this package's floor or above, or the build stops:
+
+```swift
+platforms: [.iOS(.v18), .watchOS(.v11), .macOS(.v13)],
+```
+
+Add the dependency:
 
 ```swift
 .package(url: "https://github.com/coffeejson-org/coffeejson-swift.git", from: "2.2.0")
@@ -81,6 +88,33 @@ and `shareURL(forEncodedDocument:host:)` goes the other way. Every failure is an
 same twelve tokens every implementation reports (`not_a_url`,
 `unsupported_version`, `empty_document`, …), and `nil` for a validation fault,
 which names a field instead.
+
+## Change one value and share it
+
+```swift
+struct NewDose: RecipeConvertible {
+    let grams: Double
+    let carriedRecipeJSON: Data?
+    var wireRecipe: Recipe { Recipe(coffee: .grams(grams)) }
+    var ownedRecipeKeys: Set<Recipe.WireKey> { [.coffee] }
+}
+struct Unchanged: BeanConvertible {
+    let carriedBeanJSON: Data?
+    var wireBean: Bean { Bean() }
+    var ownedBeanKeys: Set<Bean.WireKey> { [] }
+}
+
+let imported = try CoffeeJSON.ShareLink.importDocument(fromScanned: scannedText)
+let bytes = try Codec.encode(
+    beans: imported.beans.map { Unchanged(carriedBeanJSON: $0.rawJSON) },
+    recipes: imported.recipes.map { NewDose(grams: 18, carriedRecipeJSON: $0.rawJSON) })
+let url = try CoffeeJSON.ShareLink.shareURL(forEncodedDocument: bytes, host: "yourapp.example")
+```
+
+Every member but `coffee` goes out as it came in. A `ratio` the recipe states
+stays as it was, and a reader goes by the weights. The new document has no
+tastings. [Carry-raw](#carry-raw-edit-a-subset-without-rewriting-the-document)
+explains the owned keys.
 
 ## What this package models
 

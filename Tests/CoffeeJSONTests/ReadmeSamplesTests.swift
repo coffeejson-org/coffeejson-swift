@@ -137,6 +137,49 @@ struct ReadmeSamplesTests {
         #expect(object["notes"] as? String == "a field the model never modeled")
     }
 
+    /// The change-one-value sample's two conformers, verbatim.
+    private struct NewDose: RecipeConvertible {
+        let grams: Double
+        let carriedRecipeJSON: Data?
+        var wireRecipe: Recipe { Recipe(coffee: .grams(grams)) }
+        var ownedRecipeKeys: Set<Recipe.WireKey> { [.coffee] }
+    }
+    private struct Unchanged: BeanConvertible {
+        let carriedBeanJSON: Data?
+        var wireBean: Bean { Bean() }
+        var ownedBeanKeys: Set<Bean.WireKey> { [] }
+    }
+
+    @Test("the change-one-value sample changes the dose and nothing else", arguments: [
+        #""water":{"value":300,"unit":"gram"}"#,
+        #""ratio":15"#,
+        #""water":{"value":300,"unit":"gram"},"ratio":15"#,
+    ])
+    func changeOneValueSample(water: String) throws {
+        func document(dose: Int) -> Data {
+            Data(#"""
+            {"coffeejson":"1.3",
+             "beans":[{"name":"Nano Challa","from_a_later_minor":1}],
+             "recipes":[{"title":"V60","coffee":{"value":\#(dose),"unit":"gram"},\#(water),
+               "grind":{"grinder":{"id":"comandante-c40"}},"from_a_later_minor":1}]}
+            """#.utf8)
+        }
+        let scannedText = try ShareLink.shareURL(
+            forEncodedDocument: document(dose: 20), host: "apps.example").absoluteString
+
+        let imported = try CoffeeJSON.ShareLink.importDocument(fromScanned: scannedText)
+        let bytes = try Codec.encode(
+            beans: imported.beans.map { Unchanged(carriedBeanJSON: $0.rawJSON) },
+            recipes: imported.recipes.map { NewDose(grams: 18, carriedRecipeJSON: $0.rawJSON) })
+        let url = try CoffeeJSON.ShareLink.shareURL(forEncodedDocument: bytes, host: "yourapp.example")
+
+        let shared = try #require(ShareLink.payloadBytes(from: url))
+        let after = try #require(try JSONSerialization.jsonObject(with: shared) as? NSDictionary)
+        let expected = try #require(
+            try JSONSerialization.jsonObject(with: document(dose: 18)) as? NSDictionary)
+        #expect(after == expected)
+    }
+
     @Test("what this package emits conforms", .enabled(if: SchemaSource.isAvailable))
     func emitConforms() throws {
         let bytes = try Codec.encode(Self.source)

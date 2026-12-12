@@ -42,7 +42,13 @@ Changes to `coffeejson-swift`. Changes to the format itself are in the
 
 - A document with many tastings decodes in time proportional to its size. Each
   tasting searched every recipe, so 10,000 tastings beside 5,000 recipes took
-  42 seconds, and now take 0.1. What a reference resolves to is unchanged.
+  42 seconds, and now take 0.1. One `associatedBean(forRecipeAt:)`,
+  `associatedRecipe(forTastingAt:)` or `associatedBean(forTastingAt:)` call is
+  several times faster. What a reference resolves to is unchanged.
+
+- The README's install example states `platforms`. Without it a Swift package
+  that follows the README does not build. The README also shows how to change one
+  value in a recipe and share it.
 
 ## [2.2.0] — 2026-12-11
 
