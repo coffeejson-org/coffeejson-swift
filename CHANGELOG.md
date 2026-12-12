@@ -3,7 +3,7 @@
 Changes to `coffeejson-swift`. Changes to the format itself are in the
 [format's changelog](https://github.com/coffeejson-org/coffeejson/blob/main/CHANGELOG.md).
 
-## [Unreleased]
+## [2.2.1] — 2026-12-12
 
 ### Fixed
 
