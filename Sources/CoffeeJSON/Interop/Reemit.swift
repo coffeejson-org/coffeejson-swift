@@ -6,7 +6,7 @@ import Foundation
 
 /// What ``RecipeConvertible`` states, in the shape the re-emit consumes.
 struct RecipeOverlay: Sendable {
-    /// The verbatim bytes of a previously-carried `recipe` object — e.g. an
+    /// The bytes of a previously-carried `recipe` object — e.g. an
     /// ``ImportedRecipe/rawJSON`` slice captured on decode.
     var raw: Data
 
@@ -19,7 +19,7 @@ struct RecipeOverlay: Sendable {
 /// than one generic: a shared `RawRepresentable & CodingKey` bound erases both
 /// key sets to `String` and loses the type safety the split provides.
 struct BeanOverlay: Sendable {
-    /// The verbatim bytes of a previously-carried `bean` object — e.g. an
+    /// The bytes of a previously-carried `bean` object — e.g. an
     /// ``ImportedBean/rawJSON`` slice captured on decode.
     var raw: Data
 
@@ -55,8 +55,8 @@ extension Codec {
         // and the raw value that stayed. Only *owned* keys cross, so an unowned
         // linking key would otherwise be emitted in whatever form its producer
         // used — a document that arrived linked and leaves unlinked, with
-        // nothing thrown. Not an exception to "every non-owned raw key passes
-        // through verbatim": NFC is the form the format requires a producer to
+        // nothing thrown. Not an exception to "every other raw key keeps its
+        // value": NFC is the form the format requires a producer to
         // emit, and this path is a producer. Ownership still decides which
         // *value* survives.
         if var recipes = root["recipes"] as? [[String: Any]] {
@@ -83,16 +83,16 @@ extension Codec {
             root["beans"] = beans
         }
 
-        return (try? JSONSerialization.data(withJSONObject: root)) ?? typed
+        return (try? shortestNumberData(withJSONObject: root)) ?? typed
     }
 
-    /// Re-emit a document carrying verbatim bean payloads only — the bean-side
+    /// Re-emit a document carrying bean payloads only — the bean-side
     /// counterpart of the recipe overlay call, for a bean-only share.
     static func encode(_ document: Document, beanOverlays: [BeanOverlay?]) throws -> Data {
         try encode(document, recipeOverlays: [], beanOverlays: beanOverlays)
     }
 
-    /// Overlay one element: start from the verbatim `raw`, then for each owned
+    /// Overlay one element: start from the carried `raw`, then for each owned
     /// key copy the typed element's value — present overwrites, absent removes
     /// (assigning `nil` deletes the key). A `raw` that is not a JSON object
     /// yields the typed element unchanged.

@@ -65,7 +65,7 @@ This removes both costs at once, and it keeps the SwiftData-native query, edit,
 and list that Pure and Embed give up:
 
 - **Fidelity.** Unknown and future fields round-trip for free, because the raw
-  carries them verbatim.
+  carries every member with its value.
 - **Mapping tax.** A field is mapped into a column *only when the app needs to
   query or edit it*. Display-only fields cost nothing.
 

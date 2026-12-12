@@ -275,10 +275,10 @@ extension Codec {
     }
 
     /// Project one wire tasting, deriving extraction yield where the three
-    /// inputs exist. `recipes` is the already-imported collection, needed only
+    /// inputs exist. `recipes` indexes the already-imported collection, needed only
     /// for the dose and the fallback beverage mass.
     static func importedTasting(
-        from wire: Tasting, recipes: [ImportedRecipe]
+        from wire: Tasting, recipes: ReferenceIndex<ImportedRecipe>
     ) -> ImportedTasting {
         let measuredYieldGrams = wire.measured?.yield?.grams
         var imported = ImportedTasting(

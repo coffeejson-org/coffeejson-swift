@@ -103,8 +103,12 @@ public struct Quantity: Codable, Equatable, Sendable, Hashable {
     /// Canonical temperature, or `nil` for a non-temperature unit.
     private func asCelsius(_ n: Double?) -> Double? {
         guard let n, let known = KnownTemperatureUnit(rawValue: unit) else { return nil }
-        guard known != .celsius else { return n }   // canonical already; see ``asGrams``
-        return Measurement(value: n, unit: known.foundationUnit).converted(to: .celsius).value
+        switch known {
+        case .celsius: return n   // canonical already; see ``asGrams``
+        // Not through `foundationUnit`: Foundation goes by way of kelvin, and
+        // 203 °F comes back as 95.00000000000279.
+        case .fahrenheit: return (n - 32) * 5 / 9
+        }
     }
 
     /// Canonical volume, or `nil` when this quantity states a mass instead —

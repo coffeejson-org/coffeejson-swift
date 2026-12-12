@@ -15,13 +15,13 @@ public protocol RecipeConvertible {
     /// The typed projection of the fields this model holds.
     var wireRecipe: Recipe { get }
 
-    /// The verbatim `recipe` payload this model carried in on import — an
+    /// The `recipe` object this model carried in on import — an
     /// ``ImportedRecipe/rawJSON`` slice — or `nil` for a model the consumer
     /// built itself, which emits its typed bytes alone.
     var carriedRecipeJSON: Data? { get }
 
     /// The wire keys ``wireRecipe`` is authoritative for: present wins over the
-    /// raw, absent strips it. Everything else comes from the raw verbatim.
+    /// raw, absent strips it. Everything else comes from the raw.
     ///
     /// **Per instance, deliberately.** A model varies its policy by value and
     /// this package must not know why — a read-only import owns nothing and
@@ -43,7 +43,7 @@ public protocol BeanConvertible {
     /// The typed projection of the fields this model holds.
     var wireBean: Bean { get }
 
-    /// The verbatim `bean` payload this model carried in on import — an
+    /// The `bean` object this model carried in on import — an
     /// ``ImportedBean/rawJSON`` slice — or `nil` for a model the consumer built
     /// itself.
     var carriedBeanJSON: Data? { get }
@@ -56,7 +56,7 @@ public protocol BeanConvertible {
 extension Codec {
     /// Encode a document straight from consumer models — **the export seam**:
     /// each model's typed projection overlaid on the raw it carried, owned keys
-    /// authoritative and every other raw key verbatim. ``encode(_:)`` is the
+    /// authoritative and every other raw key kept. ``encode(_:)`` is the
     /// other way out, and it emits the typed projection alone.
     ///
     /// The fidelity contract, in full:
@@ -64,10 +64,12 @@ extension Codec {
     /// - an **owned** key is authoritative from the typed projection: present ⇒
     ///   the typed value wins over the raw; absent ⇒ stripped from the raw, so
     ///   no stale value leaks;
-    /// - **every other raw key** passes through verbatim — unknown and future
-    ///   fields included — and an *unowned* typed key never clobbers the raw:
+    /// - **every other raw key** keeps its value — unknown and future fields
+    ///   included — and an *unowned* typed key never clobbers the raw:
     ///   ownership is the single authority;
     /// - a model carrying **no raw** emits its typed bytes alone;
+    /// - a **number** is written as the shortest decimal that reads back to the
+    ///   same value, so 93.2 is `93.2`, and an author's `93.20` is `93.2` too;
     /// - **provenance is never auto-stamped.** It lives on the envelope as
     ///   `generator`, which is why it is a parameter here and not an owned key.
     ///

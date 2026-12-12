@@ -95,6 +95,55 @@ struct WrongFieldTypeTests {
         }
     }
 
+    @Test("an envelope member that is null is not a document")
+    func nullEnvelopeMemberIsNotADocument() {
+        #expect(throws: ImportError.decode(.notADocument)) {
+            try decodeDocument(#"{"coffeejson":null,"recipes":[\#(Self.validRecipe)]}"#)
+        }
+    }
+
+    @Test("a null root is not a document")
+    func nullRootIsNotADocument() {
+        #expect(throws: ImportError.decode(.notADocument)) {
+            try decodeDocument("null")
+        }
+    }
+
+    @Test("a collection element that is null names the collection",
+          arguments: [
+            ("recipes", #"{"coffeejson":"1.0","recipes":[null]}"#),
+            ("beans", #"{"coffeejson":"1.0","beans":[null]}"#),
+            ("tastings", #"{"coffeejson":"1.0","recipes":[\#(validRecipe)],"tastings":[null]}"#),
+          ])
+    func nullCollectionElementNamesTheCollection(_ collection: String, _ json: String) {
+        #expect(throws: ImportError.validation(.wrongFieldType(field: collection))) {
+            try decodeDocument(json)
+        }
+    }
+
+    @Test("a null nested in a recipe names its field")
+    func nestedNullNamesTheLeafField() {
+        #expect(throws: ImportError.validation(.wrongFieldType(field: "steps"))) {
+            try decodeDocument(#"""
+            {"coffeejson":"1.0","recipes":[{"title":"V60","coffee":{"value":15,"unit":"gram"},
+              "water":{"value":250,"unit":"gram"},"steps":[null]}]}
+            """#)
+        }
+    }
+
+    @Test("a bare null read as a recipe or a bean is not a document, as a bare array is not")
+    func bareNullObjectIsNotADocument() {
+        #expect(throws: ImportError.decode(.notADocument)) {
+            try Codec.importedRecipe(from: Data("null".utf8))
+        }
+        #expect(throws: ImportError.decode(.notADocument)) {
+            try Codec.importedBean(from: Data("null".utf8))
+        }
+        #expect(throws: ImportError.decode(.notADocument)) {
+            try Codec.importedRecipe(from: Data("[1,2,3]".utf8))
+        }
+    }
+
     @Test("a missing required field still reports that field, not a wrong type")
     func missingRequiredFieldIsUnchanged() {
         #expect(throws: ImportError.validation(.missingRequiredField("title"))) {

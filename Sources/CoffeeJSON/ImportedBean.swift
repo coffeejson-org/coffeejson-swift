@@ -51,10 +51,11 @@ public struct ImportedBean: Equatable, Hashable, Sendable {
     /// BCP-47 tag for this bean's own prose.
     public var lang: String?
 
-    /// The verbatim bytes of this bean's wire object — what a model hands back
-    /// as ``BeanConvertible/carriedBeanJSON`` on re-emit, so a consumer that
-    /// models a subset of the format keeps everything else rather than
-    /// destroying it. `nil` for a bean the consumer built itself.
+    /// This bean's JSON object — what a model hands back as
+    /// ``BeanConvertible/carriedBeanJSON`` on re-emit, so a consumer that models
+    /// a subset of the format keeps everything else rather than destroying it.
+    /// `nil` for a bean the consumer built itself. The same JSON as sent and not
+    /// the same bytes, as ``ImportedRecipe/rawJSON`` says.
     public var rawJSON: Data?
 
     public init(

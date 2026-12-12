@@ -148,11 +148,16 @@ public enum ShareLink {
     }
 
     /// The `d` query item's value, or `nil` when it is absent or empty. A
-    /// `#fragment` is not parsed.
+    /// `#fragment` is not parsed. The query is form-decoded, name and value: a bare `+` is a
+    /// space (then stripped as whitespace) and `%2B` is a `+`; Foundation's
+    /// `queryItems` keeps the bare `+`.
     private static func encodedPayload(from url: URL) -> String? {
         guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
-              let encoded = components.queryItems?.first(where: { $0.name == "d" })?.value,
-              !encoded.isEmpty else { return nil }
+              let raw = components.percentEncodedQueryItems?
+                  .first(where: { $0.name.removingPercentEncoding == "d" })?.value else { return nil }
+        let spaced = raw.replacingOccurrences(of: "+", with: " ")
+        let encoded = spaced.removingPercentEncoding ?? spaced
+        guard !encoded.isEmpty else { return nil }
         return withoutASCIIWhitespace(encoded)
     }
 

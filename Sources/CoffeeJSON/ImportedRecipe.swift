@@ -128,9 +128,11 @@ public struct ImportedRecipe: Equatable, Hashable, Sendable {
     /// Whether the producer marked this the recommended brew. `false` when the
     /// wire carried no value — absent and `false` are spec-equivalent.
     public var recommended: Bool
-    /// The verbatim JSON bytes of this recipe's object, or `nil` when the slice
-    /// could not be recovered. Carries every key, including ones this type does
-    /// not model, so a consumer can round-trip what it would otherwise drop.
+    /// This recipe's JSON object, or `nil` when the slice could not be
+    /// recovered. Carries every key with its value, including ones this type
+    /// does not model, so a consumer can round-trip what it would otherwise
+    /// drop. Not the bytes as sent: key order and whitespace are not kept, and a
+    /// number is written as the shortest decimal with the same value.
     public var rawJSON: Data?
 
     public init(

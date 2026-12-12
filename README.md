@@ -95,10 +95,16 @@ one code path.
 
 That list is true of the commit you hold, not a promise about later versions. A
 field it does not name is not lost: an unknown field is ignored on decode, per
-the spec's forward-compatibility contract, and a recipe's and a coffee's
-verbatim bytes are carried in `rawJSON` (`ImportedRecipe.rawJSON`,
+the spec's forward-compatibility contract, and a recipe's and a coffee's whole
+wire object is carried in `rawJSON` (`ImportedRecipe.rawJSON`,
 `ImportedBean.rawJSON`), so a consumer can round-trip fields the typed layer
 does not model. A tasting has none: nothing re-emits one.
+
+`rawJSON` is the same JSON, not the same bytes. Every member and every value is
+kept. Key order, whitespace and the spelling of a number are not: a number is
+written as the shortest decimal that reads back to the same value, so `93.2`
+stays `93.2`, and `93.20` becomes `93.2`. A number with more digits than a
+`Double` holds stays as written.
 
 ### A dated field is a day, not an instant
 
@@ -239,7 +245,7 @@ cost is accepted.
 A consumer's typed model is a **projection**, and a projection that re-emits
 only its own columns silently rewrites the producer's document: a compound
 process becomes one value or none, and several credited parties become one name.
-So the recipe and the bean carry their verbatim bytes on decode, and a model
+So the recipe and the bean carry their whole wire object on decode, and a model
 states which wire keys it is authoritative for:
 
 ```swift
@@ -259,8 +265,8 @@ let bytes = try Codec.encode(recipes: rows)      // beans: and tastings: too
 ```
 
 An **owned** key is authoritative from the typed value: present wins, absent
-strips, so no stale value leaks. Every other raw key passes through verbatim,
-and an *unowned* typed key never overwrites the raw. Ownership is the single
+strips, so no stale value leaks. Every other raw key keeps its value, and an
+*unowned* typed key never overwrites the raw. Ownership is the single
 authority. That is the format's fidelity contract — *an edit-and-re-share never
 drops a field the editor did not touch*.
 

@@ -101,6 +101,40 @@ struct ShareLinkTests {
         }
     }
 
+    @Test("a bare + in the payload is a space, so a standard-alphabet link left unescaped does not import")
+    func bareplusIsASpace() throws {
+        let json = validJSON.replacingOccurrences(of: "Link V60", with: "Café ~ ¿V60?")
+        let standard = Data(json.utf8).base64EncodedString().replacingOccurrences(of: "=", with: "")
+        #expect(standard.contains("+"))
+        let url = try #require(URL(string: "https://example.com/r?d=\(standard)"))
+        #expect(throws: (any Error).self) { try ShareLink.importDocument(from: url) }
+    }
+
+    @Test("a + standing where whitespace was inserted is whitespace")
+    func plusBetweenQuantaIsWhitespace() throws {
+        let encoded = payload(validJSON)
+        let cut = encoded.index(encoded.startIndex, offsetBy: 8)
+        let url = try #require(URL(string: "https://example.com/r?d=\(encoded[..<cut])+\(encoded[cut...])+"))
+        #expect(try ShareLink.importDocument(from: url).recipes.first?.title == "Link V60")
+    }
+
+    @Test("a percent-encoded parameter name is the same name")
+    func percentEncodedParameterName() throws {
+        let encoded = payload(validJSON)
+        let url = try #require(URL(string: "https://example.com/r?%64=\(encoded)"))
+        #expect(try ShareLink.importDocument(from: url).recipes.first?.title == "Link V60")
+        #expect(ShareLink.payloadBytes(from: url) != nil)
+    }
+
+    @Test("a percent escape that is not UTF-8 is a malformed payload, not a missing one",
+          arguments: ["%E0", "%FF"])
+    func nonUTF8EscapeIsMalformed(_ escaped: String) throws {
+        let encoded = payload(validJSON)
+        let cut = encoded.index(encoded.startIndex, offsetBy: 8)
+        let url = try #require(URL(string: "https://example.com/r?d=\(encoded[..<cut])\(escaped)\(encoded[cut...])"))
+        #expect(throws: ImportError.transport(.malformedBase64)) { try ShareLink.importDocument(from: url) }
+    }
+
     @Test("only ASCII whitespace is ignored; any other character is malformed",
           arguments: [".", "%0B", "%C2%A0", "%E3%80%80", "!", "%00"])
     func otherCharactersAreMalformed(_ escaped: String) throws {

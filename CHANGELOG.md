@@ -3,6 +3,47 @@
 Changes to `coffeejson-swift`. Changes to the format itself are in the
 [format's changelog](https://github.com/coffeejson-org/coffeejson/blob/main/CHANGELOG.md).
 
+## [Unreleased]
+
+### Fixed
+
+- A recipe imported and shared again no longer turns 93.2 into
+  `93.200000000000003`. `rawJSON` and `Codec.encode(beans:recipes:tastings:generator:)`
+  write each number as the shortest decimal that reads back to the same value,
+  and bytes a model stored with the long form come out short. The README said
+  `rawJSON` was the document's verbatim bytes, which it never was: it keeps
+  every member and value, and not key order, whitespace or a trailing zero.
+
+- A Fahrenheit temperature converts to Celsius without rounding noise: 203 °F
+  is 95, not 95.00000000000279.
+
+- A share link whose payload is in the standard Base64 alphabet with its `+`
+  left bare no longer imports. `ShareLink` form-decodes the query as the
+  format's transport rules say: a bare `+` is a space, removed with the other
+  whitespace, so the payload's bytes shift and the link fails. `%2B` is still a
+  `+`. The format's scan vector `standard-alphabet-bare-plus` pins the rule, and
+  the package runs it.
+
+- A document in UTF-16 or UTF-32 without a byte-order mark no longer imports; a
+  document is UTF-8, and `Codec` refuses the rest as `.notJSON`. A share link
+  whose payload holds a percent escape that is not UTF-8 is `.malformedBase64`,
+  not `.noPayload`.
+
+- A `null` where the format expects a value no longer fails as `.notJSON`. A
+  `null` `coffeejson` member or a `null` root is `.notADocument`, and a `null`
+  element of `recipes`, `beans`, `tastings` or `steps` is
+  `.wrongFieldType(field:)` naming it. `Codec.importedRecipe(from:)` and
+  `importedBean(from:)` read a bare `null` as `.notADocument`.
+
+- A document with a comma before a closing `}` or `]` no longer imports. It is
+  not JSON, and `Codec.decodeDocument(_:)`, `importedRecipe(from:)` and
+  `importedBean(from:)` refuse it as `.notJSON`, as the format's other reader
+  does. Foundation's parser let it through.
+
+- A document with many tastings decodes in time proportional to its size. Each
+  tasting searched every recipe, so 10,000 tastings beside 5,000 recipes took
+  42 seconds, and now take 0.1. What a reference resolves to is unchanged.
+
 ## [2.2.0] — 2026-12-11
 
 Writes CoffeeJSON 1.3: `Codec.currentVersion` is `"1.3"`, and `Codec.encode`

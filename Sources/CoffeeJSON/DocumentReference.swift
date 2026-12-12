@@ -24,11 +24,39 @@ extension Collection where Element: DocumentScopedIdentifiable {
     /// honest where a picked winner is not.
     func referenced(by ref: String?) -> Element? {
         guard let ref else { return nil }
-        var found: Element?
-        for element in self where element.id?.utf8.elementsEqual(ref.utf8) == true {
+        var found: Index?
+        // `==` first: it is several times faster, and true of any two strings
+        // whose bytes are equal.
+        for index in indices
+        where self[index].id == ref && self[index].id?.utf8.elementsEqual(ref.utf8) == true {
             if found != nil { return nil }
-            found = element
+            found = index
         }
-        return found
+        return found.map { self[$0] }
+    }
+}
+
+/// ``Collection/referenced(by:)`` for many references into one collection: the
+/// same rule and the same answers, with the collection read once.
+struct ReferenceIndex<Element: DocumentScopedIdentifiable> {
+    private let elements: [Element]
+    /// Keyed on the UTF-8 bytes, because a `String` key would compare by
+    /// canonical equivalence. A nil position is an id that two elements carry.
+    private let positions: [[UInt8]: Int?]
+
+    init(_ elements: [Element]) {
+        var positions: [[UInt8]: Int?] = [:]
+        for index in elements.indices {
+            guard let id = elements[index].id else { continue }
+            let key = Array(id.utf8)
+            positions.updateValue(positions.keys.contains(key) ? nil : index, forKey: key)
+        }
+        self.elements = elements
+        self.positions = positions
+    }
+
+    func referenced(by ref: String?) -> Element? {
+        guard let ref, let position = positions[Array(ref.utf8)] ?? nil else { return nil }
+        return elements[position]
     }
 }

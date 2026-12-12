@@ -25,7 +25,7 @@ public enum Codec {
     /// reach the wire.
     ///
     /// There is **no canonical byte form**. Neither this path nor the overlay
-    /// re-emit is order-stable, so encoding one document twice in one process
+    /// re-emit promises a key order, so encoding one document twice in one process
     /// can produce two different byte strings.
     /// A content hash of these bytes identifies a *mint*, not a recipe — do not
     /// build a dedupe or identity contract on byte equality. Canonicalize first
@@ -57,7 +57,7 @@ public enum Codec {
     /// make a document, because a tasting evaluates something.
     public static func decodeDocument(_ data: Data) throws -> ImportedDocument {
         let document = try decodedAndGated(data)
-        // One untyped parse for every collection's verbatim slices. Best-effort:
+        // One untyped parse for every collection's raw slices. Best-effort:
         // the raw bytes are never a condition of import, so a failure here
         // leaves `rawJSON` nil and nothing else.
         let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
@@ -76,8 +76,9 @@ public enum Codec {
         guard !beans.isEmpty || !recipes.isEmpty else {
             throw ImportError.decode(.emptyDocument)
         }
-        // Tastings carry no verbatim slice, because nothing re-emits one.
-        let tastings = (document.tastings ?? []).map { importedTasting(from: $0, recipes: recipes) }
+        // Tastings carry no raw slice, because nothing re-emits one.
+        let recipeIndex = ReferenceIndex(recipes)
+        let tastings = (document.tastings ?? []).map { importedTasting(from: $0, recipes: recipeIndex) }
         return ImportedDocument(
             beans: beans, recipes: recipes, tastings: tastings, generator: document.generator)
     }
@@ -108,6 +109,7 @@ public enum Codec {
     private static func decodeObject<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
         // Before parsing, for the reason ``decodedAndGated(_:)`` gives.
         guard String(data: data, encoding: .utf8) != nil else { throw ImportError.decode(.notUTF8) }
+        try rejectTrailingComma(in: data)
         do {
             return try JSONDecoder().decode(type, from: data)
         } catch let error as DecodingError {
@@ -127,7 +129,7 @@ public enum Codec {
         // Index-preserving on purpose: a slice that fails to re-serialize maps
         // to nil in place, so a later element can never inherit an earlier
         // element's bytes (`rawJSON` attaches by position).
-        return elements.map { try? JSONSerialization.data(withJSONObject: $0) }
+        return elements.map { try? shortestNumberData(withJSONObject: $0) }
     }
 
     /// JSON-decode the envelope and apply the version gate.
@@ -141,6 +143,7 @@ public enum Codec {
         // Before parsing: JSONDecoder reports a UTF-8 fault and a syntax fault
         // through one case, and they are different defects.
         guard String(data: data, encoding: .utf8) != nil else { throw ImportError.decode(.notUTF8) }
+        try rejectTrailingComma(in: data)
         // The version member alone first: another major may reshape any field,
         // so its collections are never read under this major's types.
         let envelope = try decodeEnvelope(VersionMarker.self, from: data)
@@ -154,6 +157,31 @@ public enum Codec {
                 documentMajor: major, supportedMajor: supportedMajorVersion))
         }
         return try decodeEnvelope(Document.self, from: data)
+    }
+
+    /// A comma before a closing bracket is not JSON. Foundation's parser takes it
+    /// on every platform and has no option to refuse it (`allowsJSON5` only
+    /// widens what it accepts), so this reads the bytes first, in step with the
+    /// string and escape rules that decide which commas count.
+    private static func rejectTrailingComma(in data: Data) throws {
+        var inString = false
+        var escaped = false
+        var afterComma = false
+        for byte in data {
+            if inString {
+                if escaped { escaped = false } else if byte == UInt8(ascii: "\\") { escaped = true } else if byte == UInt8(ascii: "\"") { inString = false }
+                continue
+            }
+            switch byte {
+            case UInt8(ascii: ","): afterComma = true
+            case UInt8(ascii: " "), UInt8(ascii: "\t"), UInt8(ascii: "\n"), UInt8(ascii: "\r"): break
+            case UInt8(ascii: "}"), UInt8(ascii: "]"):
+                if afterComma { throw ImportError.decode(.notJSON) }
+            case UInt8(ascii: "\""): inString = true; afterComma = false
+            case 0: throw ImportError.decode(.notJSON)
+            default: afterComma = false
+            }
+        }
     }
 
     private struct VersionMarker: Decodable {
@@ -183,14 +211,19 @@ public enum Codec {
     /// Everything else names a field. The outcome is unchanged — the whole parse
     /// still fails — but `.notADocument` for one bad value would report the
     /// format as wrong when one field was.
+    ///
+    /// `dataCorrupted` stays `.notJSON`: Foundation reports a number or string
+    /// it cannot hold the same way as a syntax fault, with no path to tell them
+    /// apart by.
     private static func importError(
         from error: DecodingError, envelopeKey: String?
     ) -> ImportError {
-        if case let .keyNotFound(key, _) = error {
+        switch error {
+        case let .keyNotFound(key, _):
             if let envelopeKey, key.stringValue == envelopeKey { return .decode(.notADocument) }
             return .validation(.missingRequiredField(key.stringValue))
-        }
-        if case let .typeMismatch(_, context) = error {
+        case let .typeMismatch(_, context), let .valueNotFound(_, context):
+            // A `null` where a value is required is JSON of the wrong type, not text that is not JSON.
             let named = context.codingPath.filter { $0.intValue == nil }
             guard let field = named.last?.stringValue else {
                 // JSON that is not an object names no field in the first place.
@@ -198,8 +231,9 @@ public enum Codec {
             }
             if let envelopeKey, named.count == 1, field == envelopeKey { return .decode(.notADocument) }
             return .validation(.wrongFieldType(field: field))
+        default:
+            return .decode(.notJSON)
         }
-        return .decode(.notJSON)
     }
 
     /// The leaf of a coding path, or the empty string when it names none. The
