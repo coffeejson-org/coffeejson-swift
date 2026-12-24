@@ -39,7 +39,7 @@ platforms: [.iOS(.v18), .watchOS(.v11), .macOS(.v13)],
 Add the dependency:
 
 ```swift
-.package(url: "https://github.com/coffeejson-org/coffeejson-swift.git", from: "2.2.1")
+.package(url: "https://github.com/coffeejson-org/coffeejson-swift.git", from: "2.3.0")
 ```
 
 Then add the product to your target:
