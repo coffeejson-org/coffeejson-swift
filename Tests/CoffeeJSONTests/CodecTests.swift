@@ -14,7 +14,7 @@ struct CodecTests {
         """#)
         #expect(r.title == "V60")
         #expect(r.coffeeGrams == 15)
-        #expect(r.waterGrams == 250)
+        #expect(r.waterNominalGrams == 250)
         let ratio = try #require(r.ratio)
         #expect(abs(ratio - 250.0 / 15.0) < 0.0001)
         #expect(r.waterTemperatureCelsius == nil)
@@ -26,7 +26,7 @@ struct CodecTests {
         {"coffeejson":"1.0","recipes":[{"title":"oz","coffee":{"value":0.5,"unit":"ounce"},"water":{"value":8,"unit":"ounce"},"water_temp":{"value":200,"unit":"fahrenheit"}}]}
         """#)
         #expect(abs(r.coffeeGrams - 14.1748) < 0.01)
-        #expect(abs(try #require(r.waterGrams) - 226.796) < 0.01)
+        #expect(abs(try #require(r.waterNominalGrams) - 226.796) < 0.01)
         let temp = try #require(r.waterTemperatureCelsius)
         #expect(abs(temp - 93.333) < 0.01)
     }
@@ -88,11 +88,9 @@ struct CodecTests {
         }
     }
 
-    @Test("requires title, coffee, and water")
-    func requiresFields() {
-        #expect(throws: ImportError.validation(.missingRequiredField("title"))) {
-            try decodeRecipe(#"{"coffeejson":"1.0","recipes":[{"coffee":{"value":15,"unit":"gram"},"water":{"value":250,"unit":"gram"}}]}"#)
-        }
+    @Test("requires coffee and water, and not a title")
+    func requiresFields() throws {
+        #expect(try decodeRecipe(#"{"coffeejson":"1.0","recipes":[{"coffee":{"value":15,"unit":"gram"},"water":{"value":250,"unit":"gram"}}]}"#).title == "")
         #expect(throws: ImportError.validation(.missingRequiredField("coffee"))) {
             try decodeRecipe(#"{"coffeejson":"1.0","recipes":[{"title":"x","water":{"value":250,"unit":"gram"}}]}"#)
         }
@@ -113,7 +111,7 @@ struct CodecTests {
           "water_temp":{"value":94,"unit":"celsius"}}]}
         """#)
         #expect(r.coffeeGrams == 20)
-        #expect(r.waterGrams == 300)
+        #expect(r.waterNominalGrams == 300)
         #expect(r.ratio == 15)
         // Nothing was stated by volume, and nothing was midpointed: 20 g at
         // 1:15 is exactly 300 g.
@@ -131,7 +129,7 @@ struct CodecTests {
         #expect(r.coffeeGrams == 19)
         // The midpoint of 18–20 at 1:15 is the midpoint of 270–300 either way,
         // so the single number this type can hold is the same one.
-        #expect(r.waterGrams == 285)
+        #expect(r.waterNominalGrams == 285)
         #expect(r.derivedQuantities.contains(.coffee))
         #expect(r.derivedQuantities.contains(.water))
         // The ratio is the author's, stated and used verbatim — nothing about
@@ -153,7 +151,7 @@ struct CodecTests {
         {"coffeejson":"1.0","recipes":[{"title":"x","coffee":{"value":15,"unit":"gram"},
           "water":{"unit":"gram"},"ratio":16}]}
         """#)
-        #expect(r.waterGrams == 240)
+        #expect(r.waterNominalGrams == 240)
         #expect(r.ratio == 16)
     }
 
@@ -180,25 +178,29 @@ struct CodecTests {
         }
     }
 
-    @Test("requires a non-blank title")
-    func rejectsBlankTitle() {
-        #expect(throws: ImportError.validation(.missingRequiredField("title"))) {
-            try decodeRecipe(#"{"coffeejson":"1.0","recipes":[{"title":"   ","coffee":{"value":15,"unit":"gram"},"water":{"value":250,"unit":"gram"}}]}"#)
-        }
+    @Test("a blank title reads as no title")
+    func readsBlankTitleAsNone() throws {
+        #expect(try decodeRecipe(#"{"coffeejson":"1.0","recipes":[{"title":"   ","coffee":{"value":15,"unit":"gram"},"water":{"value":250,"unit":"gram"}}]}"#).title == "")
     }
 
     @Test("a title is blank by the schema's whitespace, so a byte order mark alone is blank",
           arguments: [#"\uFEFF"#, #" \uFEFF\u3000\u2028\u000B"#])
-    func rejectsTitleBlankBySchemaWhitespace(_ title: String) {
-        #expect(throws: ImportError.validation(.missingRequiredField("title"))) {
-            try decodeRecipe(#"{"coffeejson":"1.2","recipes":[{"title":"\#(title)","coffee":{"value":15,"unit":"gram"},"water":{"value":250,"unit":"gram"}}]}"#)
-        }
+    func readsTitleBlankBySchemaWhitespaceAsNone(_ title: String) throws {
+        #expect(try decodeRecipe(#"{"coffeejson":"1.2","recipes":[{"title":"\#(title)","coffee":{"value":15,"unit":"gram"},"water":{"value":250,"unit":"gram"}}]}"#).title == "")
     }
 
-    @Test("a next-line character is not whitespace to the schema, so a title of one is kept")
-    func keepsTitleOfNextLine() throws {
-        let r = try decodeRecipe(#"{"coffeejson":"1.2","recipes":[{"title":"\u0085","coffee":{"value":15,"unit":"gram"},"water":{"value":250,"unit":"gram"}}]}"#)
-        #expect(r.title == "\u{0085}")
+    @Test("a character the schema does not count as whitespace is a title, so one alone is kept",
+          arguments: ["\u{0085}", "\u{180E}", "\u{200B}", "\u{2060}"])
+    func keepsTitleTheSchemaAccepts(_ title: String) throws {
+        let r = try decodeRecipe(#"{"coffeejson":"1.2","recipes":[{"title":"\#(title)","coffee":{"value":15,"unit":"gram"},"water":{"value":250,"unit":"gram"}}]}"#)
+        #expect(r.title == title)
+    }
+
+    @Test("every whitespace character the schema counts is blank alone",
+          arguments: ["\\t", "\\n", "\\u000B", "\\f", "\\r", " ", "\\u00A0", "\\u1680", "\\u2000", "\\u2005", "\\u200A",
+                      "\\u2028", "\\u2029", "\\u202F", "\\u205F", "\\u3000", "\\uFEFF"])
+    func readsTitleOfEachSchemaWhitespaceAsNone(_ escape: String) throws {
+        #expect(try decodeRecipe(#"{"coffeejson":"1.2","recipes":[{"title":"\#(escape)","coffee":{"value":15,"unit":"gram"},"water":{"value":250,"unit":"gram"}}]}"#).title == "")
     }
 
     @Test("other human text is trimmed by the schema's whitespace too",
@@ -226,13 +228,11 @@ struct CodecTests {
         #expect(document.recipes.isEmpty)
     }
 
-    @Test("the format's blank-title fixture is rejected as a missing title",
+    @Test("the format's blank-title fixture is read, with no title",
           .enabled(if: SchemaSource.file(at: "fixtures/invalid/title-blank.json") != nil))
-    func rejectsBlankTitleFixture() throws {
+    func readsBlankTitleFixture() throws {
         let url = try #require(SchemaSource.file(at: "fixtures/invalid/title-blank.json"))
-        #expect(throws: ImportError.validation(.missingRequiredField("title"))) {
-            try Codec.decodeDocument(Data(contentsOf: url))
-        }
+        #expect(try Codec.decodeDocument(Data(contentsOf: url)).recipes.map(\.title) == [""])
     }
 
     @Test("a blank localized title never reaches the imported recipe, which carries the base title",
@@ -249,19 +249,16 @@ struct CodecTests {
         #expect(abs(try #require(r.ratio) - 250.0 / 15.0) < 0.0001)
     }
 
-    @Test("a ratio with nothing to compute it from is absent, not zero")
-    func unavailableRatioIsAbsent() throws {
-        // A dose of zero leaves nothing to divide by, and this document states
-        // no `ratio` either. There is no proportion here; `0` would have read as
-        // one, and read as a measurement.
-        let r = try decodeRecipe(#"""
-        {"coffeejson":"1.0","recipes":[{"title":"x","basis":"yield",
-          "coffee":{"value":0,"unit":"gram"},"yield":{"value":36,"unit":"gram"}}]}
-        """#)
-        #expect(r.coffeeGrams == 0)
-        #expect(r.yieldGrams == 36)
-        #expect(r.waterGrams == nil)   // yield basis states no brew water
-        #expect(r.ratio == nil)
+    @Test("a dose of 0 is no dose, so the recipe has no ratio to give and is not read")
+    func aDoseOfZeroIsNoDose() {
+        // Read as a measurement, a 0 g dose would give a ratio of 0 or none,
+        // and a consumer would show a number the author never stated.
+        #expect(throws: ImportError.validation(.missingRequiredField("coffee"))) {
+            try decodeRecipe(#"""
+            {"coffeejson":"1.0","recipes":[{"title":"x","basis":"yield",
+              "coffee":{"value":0,"unit":"gram"},"yield":{"value":36,"unit":"gram"}}]}
+            """#)
+        }
     }
 
     @Test("a document with no beans or recipes throws emptyDocument")
@@ -305,12 +302,25 @@ struct CodecTests {
         #expect(r.basis == .yield)
         #expect(r.coffeeGrams == 18)
         #expect(r.yieldGrams == 36)
-        #expect(r.waterGrams == nil)
+        #expect(r.waterNominalGrams == nil)
         #expect(abs(try #require(r.ratio) - 36.0 / 18.0) < 0.0001)
         #expect(r.pressureBar == 9)
         #expect(r.preinfusionSeconds == 4)
         #expect(r.finishSeconds == 28)
         #expect(r.methodSlug == "espresso")
+    }
+
+    @Test("water and ratio stated on a yield basis are ignored")
+    func yieldBasisIgnoresWaterAndRatio() throws {
+        for (dose, ratio) in [(15.0, 2.4), (18.0, 2.0)] {
+            let r = try decodeRecipe(#"""
+            {"coffeejson":"1.0","recipes":[{"title":"Shot","basis":"yield",
+              "coffee":{"value":\#(dose),"unit":"gram"},"yield":{"value":36,"unit":"gram"},
+              "water":{"value":50,"unit":"gram"},"ratio":3}]}
+            """#)
+            #expect(r.waterNominalGrams == nil)
+            #expect(r.ratio == ratio)
+        }
     }
 
     // Forbidding `water` on a yield basis is the schema's; the codec's job is to
@@ -330,7 +340,7 @@ struct CodecTests {
         """#)
         #expect(r.basis == .yield)
         #expect(r.yieldGrams == 500)
-        #expect(r.waterGrams == nil)
+        #expect(r.waterNominalGrams == nil)
     }
 
     @Test("an unknown basis derives from the quantities present: water present → water-basis")
@@ -340,7 +350,7 @@ struct CodecTests {
           "coffee":{"value":15,"unit":"gram"},"water":{"value":250,"unit":"gram"}}]}
         """#)
         #expect(r.basis == .water)
-        #expect(r.waterGrams == 250)
+        #expect(r.waterNominalGrams == 250)
     }
 
     @Test("an unknown basis derives from the quantities present: ratio beats a yield")
@@ -353,7 +363,7 @@ struct CodecTests {
         """#)
         #expect(r.basis == .water)
         #expect(r.ratio == 15)
-        #expect(r.waterGrams == 300)
+        #expect(r.waterNominalGrams == 300)
         #expect(r.yieldGrams == 36)
     }
 
@@ -376,7 +386,7 @@ struct CodecTests {
         #expect(r.basis == .yield)
         #expect(r.coffeeGrams == 18)
         #expect(r.yieldGrams == 36)
-        #expect(r.waterGrams == nil)
+        #expect(r.waterNominalGrams == nil)
         #expect(abs(try #require(r.ratio) - 36.0 / 18.0) < 0.0001)
         #expect(r.pressureBar == 9)
         #expect(r.preinfusionSeconds == 4)

@@ -4,7 +4,8 @@ import Foundation
 /// bean counterpart of `ImportedRecipe`.
 ///
 /// Wire strings with a factual normal form are normalized (altitude → meters,
-/// `roast_date` → ``CalendarDay``); everything else passes through unchanged, so a
+/// `roast_date` → ``CalendarDay``), and human text that is blank is `nil`, or
+/// left out of its list. Everything else passes through unchanged, so a
 /// consumer that does not recognize a value still keeps it.
 public struct ImportedBean: Equatable, Hashable, Sendable {
     /// Document-scoped identifier, verbatim as sent — the target of a recipe's
@@ -158,7 +159,8 @@ public struct ImportedOriginItem: Equatable, Hashable, Sendable {
     }
 }
 
-/// Altitude in **canonical meters** — a single value and/or a min/max band.
+/// Altitude in **canonical meters** — a single value or a min/max band. Beside a
+/// stated value, the band is not read.
 /// An unrecognized unit yields `nil` (treated as absent), like measurements.
 public struct ImportedAltitude: Equatable, Hashable, Sendable {
     public var valueMeters: Double?

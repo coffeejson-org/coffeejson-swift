@@ -44,8 +44,12 @@ struct ReferenceIndex<Element: DocumentScopedIdentifiable> {
     /// canonical equivalence. A nil position is an id that two elements carry.
     private let positions: [[UInt8]: Int?]
 
-    init(_ elements: [Element]) {
+    /// `withoutIDs` are ids the document states on elements that are not among
+    /// `elements`. Each counts as a holder of its id, so a reference to an id
+    /// that such an element shares resolves to none, as for any id stated twice.
+    init(_ elements: [Element], withoutIDs absent: [String] = []) {
         var positions: [[UInt8]: Int?] = [:]
+        for id in absent { positions.updateValue(nil, forKey: Array(id.utf8)) }
         for index in elements.indices {
             guard let id = elements[index].id else { continue }
             let key = Array(id.utf8)

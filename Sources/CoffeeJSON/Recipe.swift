@@ -21,7 +21,8 @@ public struct Recipe: Codable, Sendable, Equatable {
     public var brewer: Gear?
     public var coffee: Quantity?
     public var water: Quantity?
-    /// Beverage mass in the cup — the yield-basis counterpart to `water`.
+    /// Beverage mass out, before any addition joins it — the yield-basis
+    /// counterpart to `water`.
     public var yield: Quantity?
     public var ratio: Double?
     public var waterTemp: Quantity?
@@ -34,6 +35,9 @@ public struct Recipe: Codable, Sendable, Equatable {
     public var filter: Filter?
     public var steps: [Step]?
     public var finishSeconds: Double?
+    /// The window in which the source says the whole brew finishes, where it
+    /// prints one. It stands beside ``finishSeconds``, which stays one time.
+    public var finishWindowSeconds: FinishWindow?
     public var lang: String?
     /// The publisher's **own** translations, keyed by BCP-47 tag. Wording only —
     /// quantities, gear and enums are the recipe and never vary by language.
@@ -74,6 +78,7 @@ public struct Recipe: Codable, Sendable, Equatable {
         case preinfusionSeconds = "preinfusion_s"
         case grind, basket, filter, steps
         case finishSeconds = "finish_s"
+        case finishWindowSeconds = "finish_window_s"
         case lang, localizations, notes, additions, author
         case basedOn = "based_on"
         case images, description
@@ -102,6 +107,7 @@ public struct Recipe: Codable, Sendable, Equatable {
         filter: Filter? = nil,
         steps: [Step]? = nil,
         finishSeconds: Double? = nil,
+        finishWindowSeconds: FinishWindow? = nil,
         lang: String? = nil,
         localizations: [String: RecipeLocalization]? = nil,
         notes: String? = nil,
@@ -131,6 +137,7 @@ public struct Recipe: Codable, Sendable, Equatable {
         self.filter = filter
         self.steps = steps
         self.finishSeconds = finishSeconds
+        self.finishWindowSeconds = finishWindowSeconds
         self.lang = lang
         self.localizations = localizations
         self.notes = notes
@@ -142,6 +149,25 @@ public struct Recipe: Codable, Sendable, Equatable {
         self.datePublished = datePublished
         self.beanRef = beanRef
         self.recommended = recommended
+    }
+}
+
+/// A whole brew's time as its source prints it, "25 to 30 seconds", in seconds
+/// from brew start: the same moment as ``Recipe/finishSeconds``, as a window. At
+/// least one bound is stated: "no longer than 3:00" is a ``max`` alone. The
+/// window is the author's number, so a consumer shows it as a window. A timer
+/// that needs one end runs to ``ImportedRecipe/finishSeconds`` where it is
+/// stated, otherwise to ``max``, or to ``min`` without one, and never shows that
+/// end as the author's one time.
+public struct FinishWindow: Codable, Sendable, Equatable, Hashable {
+    /// Seconds before which the source does not expect the brew to finish.
+    public var min: Double?
+    /// Seconds by which the source expects the brew to have finished.
+    public var max: Double?
+
+    public init(min: Double? = nil, max: Double? = nil) {
+        self.min = min
+        self.max = max
     }
 }
 
@@ -279,7 +305,7 @@ public struct Grind: Codable, Sendable, Equatable {
     /// decode, and the sender's own `setting` is then what a reader prefers.
     public var size: String?
 
-    enum CodingKeys: String, CodingKey {
+    enum CodingKeys: String, CodingKey, CaseIterable {
         case grinder, setting
         case micronsApprox = "microns_approx"
         case size
@@ -295,6 +321,17 @@ public struct Grind: Codable, Sendable, Equatable {
         self.setting = setting
         self.micronsApprox = micronsApprox
         self.size = size
+    }
+
+    /// Hand-written for `setting` alone: a number there reads as its text, as a
+    /// plain decimal.
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        grinder = try c.decodeIfPresent(Gear.self, forKey: .grinder)
+        setting = try c.decodeIfPresent(String.self, forKey: .setting)
+            ?? c.decodeIfPresent(Double.self, forKey: .setting).map(plainDecimal)
+        micronsApprox = try c.decodeIfPresent(Double.self, forKey: .micronsApprox)
+        size = try c.decodeIfPresent(String.self, forKey: .size)
     }
 }
 
@@ -318,8 +355,8 @@ public enum KnownGrindSize: String, Sendable, Equatable, CaseIterable {
 /// A single brew step. `kind` defaults to `pour`; an absent `at_s` means the
 /// step is sequential or user-paced. Array order is authoritative.
 ///
-/// `to_water` is the **cumulative** water the scale should read by the end of
-/// this step — pour *up to* this amount, not the amount added.
+/// `to_water` is the **cumulative** brew water poured by the end of this step —
+/// pour *up to* this amount, not the amount added.
 public struct Step: Codable, Sendable, Equatable {
     /// What this step does — the closed vocabulary ``KnownStepKind`` names, as a
     /// free string so an unrecognized token round-trips. Absent means `pour`.

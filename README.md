@@ -7,7 +7,7 @@ framework (see Platforms), and it has no app-specific types.
 
 The module name is `CoffeeJSON`.
 
-Spec: the CoffeeJSON v1.3 specification at https://coffeejson.org
+Spec: the CoffeeJSON v1.4 specification at https://coffeejson.org
 (repo: https://github.com/coffeejson-org/coffeejson).
 
 ## Platforms
@@ -55,7 +55,7 @@ This package's version is independent of the `coffeejson` wire version a
 document declares; neither number moves the other. `Codec.currentVersion` is
 what an emit stamps, and `Codec.supportedMajorVersion` is the major this build
 reads.
-This build writes `1.3` and reads every `1.x` document.
+This build writes `1.4` and reads every `1.x` document.
 
 The package vends a second product, `CoffeeJSONSchemaTesting`. It is for test
 targets only, and [The package validates what it emits](#the-package-validates-what-it-emits-and-vends-that-gate)
@@ -72,7 +72,7 @@ guard let recipe = imported.recipes.first else { return }
 print(recipe.title)                   // "Tetsu Kasuya 4:6"
 print(recipe.methodSlug ?? "")        // "pour_over"
 print(recipe.coffeeGrams)             // 20.0 — canonical grams, whatever the wire stated
-print(recipe.waterGrams ?? 0)         // 300.0
+print(recipe.waterNominalGrams ?? 0)  // 300.0 — the mass to brew with
 print(recipe.ratio ?? 0)              // 15.0 — derived when the document states none
 for step in recipe.pourSteps {
     switch step.cumulativeWater {
@@ -81,6 +81,9 @@ for step in recipe.pourSteps {
     }
 }
 ```
+
+`pourSteps` holds the timed pours and `readOnlySteps` every other step.
+`recipe.steps` gives both in the author's order, each as `.pour` or `.readOnly`.
 
 `ShareLink.importDocument(from:)` takes a `URL` where a scanner hands you text,
 and `shareURL(forEncodedDocument:host:)` goes the other way. Every failure is an
@@ -118,7 +121,7 @@ explains the owned keys.
 
 ## What this package models
 
-This package models every field the 1.3 schema declares, on every
+This package models every field the 1.4 schema declares, on every
 object it defines: `Document` · `Generator` · `Recipe` · `Grind` · `Step` ·
 `Bean` · `Origin` · `OriginItem` · `Altitude` · `RestDays` · `Tasting` ·
 `PerceivedAxes` · `MeasuredCup` · `Gear` · `Party` · `Filter` · `Addition` ·
@@ -177,14 +180,35 @@ number:
 and records which quantities it derived in `derivedQuantities`. **A surface that
 shows a derived number must say so**, or show the window itself from `rawJSON`.
 
+A brew time is different, because one is not needed to read the recipe. Where the
+source prints a window, `finishWindowSeconds` holds it and `finishSeconds` stays
+`nil`, with no midpoint. A timer that needs one end runs to the window's `max`,
+or to `min` where there is no `max`.
+
 Brew water is the one quantity a publisher can state by volume (`milliliter`),
-and no mass⇄volume conversion is defined. So `ImportedRecipe.waterGrams` is
-`nil` for a volume-stated recipe; `waterStatedByVolume` says that is what
-happened, and `waterMilliliters` carries the author's number. A pour step's
-`to_water` may be a volume too, so `ImportedPourStep.cumulativeWater` is a
-`WaterTarget`: `.grams` for a mass (an ounce arrives in grams) and
-`.milliliters` for a volume. A consumer that brews by mass writes the
-`.milliliters` case itself, and shows any value it converts as converted.
+and for it the format counts 1 mL as 1 g: a convention, not a measurement of
+hot water. A recipe gives the water two ways, and you pick the one for the job:
+
+- `water` is the quantity as stated, with its unit: `225 mL` stays
+  `milliliter`, a window stays a window. Store this one, and write it when you
+  share the recipe again, because the file keeps the unit its author wrote.
+- `waterNominalGrams` is the mass to brew, scale and compare with: 225 for
+  225 mL and for 225 g. Every reader derives the same figure, so never write it
+  back as `gram` for water stated in milliliters.
+
+So 15 g of coffee to 225 mL of water reads `ratio == 15`, and a `ratio` of 16
+stated beside them is recomputed to 15, as it is beside a mass.
+`waterStatedByVolume` and `waterMilliliters` remain as shorthands for a volume.
+`waterGrams` is deprecated: it is `nil` for water in milliliters.
+
+A pour step's `to_water` may be a volume too, so
+`ImportedPourStep.cumulativeWater` is a `WaterTarget`: `.grams` for a mass (an
+ounce arrives in grams) and `.milliliters` for a volume. `nominalGrams` reads
+either case as a mass on the same count, for a timer on a scale or for the
+water one pour adds: from a target of 45 g to one of 225 mL is 180.
+
+The count is for brew water alone. A dose, a yield or an addition in
+milliliters is in a unit the format does not give it, and reads as absent.
 
 ### A translation lines up with its steps, or it is discarded
 
@@ -266,13 +290,50 @@ itself. To show a known id in your own locale, pass your own labels:
 recipe.brewer?.displayLabel(using: ["hario-v60": "ハリオ V60"])   // "ハリオ V60 02"
 ```
 
-### The decoder reads what the schema defines, and nothing else
+### A document that breaks a producer rule is still read
 
-A document in a shape the schema rejects fails to decode instead of degrading.
-This package is the format's Swift reference implementation, and a decoder more
-permissive than its own specification teaches the specification wrong: the
-rejected shape keeps circulating because one reader keeps accepting it. That
-cost is accepted.
+The specification has a consumer read a document that breaks a producer rule,
+and names what it reads
+([Versioning § Repairs](https://coffeejson.org/docs/spec/07-versioning.md#repairs)).
+`Codec` reads it that way. Your own `JSONDecoder` on a wire type does the first
+two of these, and the rest is the work of `Codec` on what the wire type holds:
+
+- **A member of the wrong JSON type is ignored**, as an unknown member is, at
+  any depth: a bean whose `process` is `"washed"` and not `["washed"]` imports
+  with no process. An element of the wrong type in a list is ignored and the
+  list keeps its others, and an element of `beans`, `recipes` or `tastings` that
+  is not an object is ignored and does not count.
+- **A number in a grind's `setting` reads as its text**, `22` as `"22"`.
+- **Text shown to a person that is empty or whitespace alone reads as absent**,
+  and a list drops its blank entries. The wire types and `rawJSON` keep the
+  text as written, so a document that you share again loses nothing.
+- **A mass, a quantity of brew water or a pressure at or below 0 reads as
+  absent.** A step whose `to_water` is such a quantity keeps its place in
+  `readOnlySteps` and is not a timed pour. Beside a `value`, a `min` and a `max`
+  are not read, in an altitude too.
+- **A recipe with no title is read.** `ImportedRecipe.title` is `""` for a title
+  that is missing, blank or of the wrong type: show a placeholder of your own.
+- **A recipe this model cannot hold is skipped, and listed.** `coffeeGrams` is
+  not optional, so a recipe left without its dose has no `ImportedRecipe`, and
+  neither has one without both `water` and `ratio` on a water basis, or without
+  `yield` on a yield basis. The rest of the document is read:
+
+```swift
+let imported = try Codec.decodeDocument(data)
+for skipped in imported.skippedRecipes {
+    print(skipped.index, skipped.reason)
+    // 0 validation(CoffeeJSON.ImportError.Validation.missingRequiredField("coffee"))
+}
+```
+
+Tell your user that a recipe was left out. When no bean and no recipe is left,
+`decodeDocument` throws the first skipped recipe's error.
+
+Text that is not JSON still fails as `not_json`, and so does a number that a
+`Double` cannot hold. The schema refuses more than this reader does: it is a
+producer's gate. To check a document against it, use
+[`CoffeeJSONSchemaTesting`](#the-package-validates-what-it-emits-and-vends-that-gate)
+in a test target.
 
 ### Carry-raw: edit a subset without rewriting the document
 
@@ -325,8 +386,9 @@ present one as the other.** A document of tastings alone is `.emptyDocument`.
 
 `ImportedTasting.extractionYieldPercent` is this package doing the arithmetic
 the spec states and asks consumers to do: from the tasting's own weighed yield
-when it has one, and from the referenced recipe's target otherwise. It is `nil`
-whenever an input is missing, rather than a guess.
+when it states one, and from the referenced recipe's target otherwise. It is
+`nil` whenever an input is missing, or when the weighed yield cannot be used,
+rather than a guess.
 
 Bean↔recipe **association** is resolved per the spec's envelope rule, by
 `ImportedDocument.associatedBean(forRecipeAt:)`,

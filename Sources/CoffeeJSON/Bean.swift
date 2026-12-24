@@ -27,8 +27,8 @@ public struct Bean: Codable, Sendable, Equatable {
     /// an anaerobic fermentation and a honey drying) or, on a blend stated at bag
     /// level, that the bag contains coffee of each. Order carries no meaning.
     ///
-    /// The list is the only shape read or emitted: a bare string is a decode
-    /// failure, as the schema says. Each token names the closed vocabulary
+    /// The list is the only shape read or emitted: a bare string reads as
+    /// absent, and the schema refuses it. Each token names the closed vocabulary
     /// ``KnownProcess``, as a free string so an unrecognized one round-trips.
     public var process: [String]?
     /// Post-harvest **drying** method, distinct from `process`.

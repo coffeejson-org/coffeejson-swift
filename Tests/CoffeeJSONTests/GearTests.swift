@@ -93,6 +93,15 @@ struct GearTests {
         #expect(r.grindDescription == "acme-x, 12")
     }
 
+    @Test("an id that is no registry slug imports, and shows as the document wrote it")
+    func idOutsideTheSlugGrammarImports() throws {
+        let document = try Codec.decodeDocument(Data(#"""
+        {"coffeejson":"1.3","recipes":[{"title":"x","brewer":{"id":"Hario V60"},
+          "coffee":{"value":15,"unit":"gram"},"water":{"value":250,"unit":"gram"}}]}
+        """#.utf8))
+        #expect(document.recipes.first?.brewerLabel == "Hario V60")
+    }
+
     @Test("an unrecognized id is the whole grind description when nothing else is stated")
     func unrecognizedIdAloneIsTheGrindDescription() throws {
         let r = try decodeRecipe(#"""
@@ -117,10 +126,26 @@ struct GearTests {
     func customIsNeverAName() {
         #expect(Gear(id: "custom", variant: "02").displayLabel() == nil)
         #expect(Gear(id: "custom").displayLabel() == nil)
-        // An empty label states nothing, so brand and model still answer.
-        #expect(Gear(id: "custom", brand: "Acme", model: "Mill", label: "")
-            .displayLabel() == "Acme Mill")
+        // A blank label states nothing, so brand and model still answer.
+        for blank in ["", " ", "\u{3000}\n"] {
+            #expect(Gear(id: "custom", brand: "Acme", model: "Mill", label: blank)
+                .displayLabel() == "Acme Mill")
+            #expect(Gear(id: "custom", label: blank).displayLabel() == nil)
+        }
         #expect(Gear(id: "not-registered", variant: "02").displayLabel() == "not-registered 02")
+    }
+
+    @Test("an encode fills a blank label beside a registry id, and keeps a stated one")
+    func encodeFillsABlankLabel() throws {
+        func written(_ label: String?) throws -> String? {
+            let data = try Codec.encode(Document(version: "1.3", recipes: [Recipe(
+                title: "V60", brewer: Gear(id: "hario-v60", label: label),
+                coffee: .grams(15), water: .grams(250))]))
+            return try decodeWireDocument(String(decoding: data, as: UTF8.self))
+                .recipes?.first?.brewer?.label
+        }
+        for blank in [nil, "", " "] { #expect(try written(blank) == "Hario V60") }
+        #expect(try written("ドリッパー") == "ドリッパー")
     }
 
     @Test("a consumer's own labels replace the registry's for a known id")

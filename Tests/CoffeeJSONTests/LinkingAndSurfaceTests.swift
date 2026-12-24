@@ -254,7 +254,7 @@ struct PublicSurfaceTests {
         #expect(layer { _ = try Codec.decodeDocument(Data("not json at all".utf8)) } == .decode)
         #expect(layer {
             _ = try Codec.decodeDocument(Data(#"""
-            {"coffeejson":"1.0","recipes":[{"coffee":{"value":15,"unit":"gram"},
+            {"coffeejson":"1.0","recipes":[{"title":"V60",
              "water":{"value":250,"unit":"gram"}}]}
             """#.utf8))
         } == .validation)

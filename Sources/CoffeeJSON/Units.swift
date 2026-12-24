@@ -30,8 +30,9 @@ public enum KnownMassUnit: String, Sendable, Equatable, CaseIterable {
 }
 
 /// The units brew water may be stated in. Water is the one quantity a publisher
-/// may state by volume, and **no mass⇄volume conversion is defined**: water's
-/// density moves with temperature, so 225 mL at 92 °C is ≈216.8 g, not 225 g.
+/// may state by volume, and for it **1 mL counts as 1 g**. That is the format's
+/// nominal conversion, a convention and not a measurement: 225 mL at 92 °C
+/// weighs about 217 g. The file keeps `milliliter` where its source stated one.
 public enum KnownWaterUnit: String, Sendable, Equatable, CaseIterable {
     case gram
     case ounce
@@ -42,9 +43,9 @@ public enum KnownWaterUnit: String, Sendable, Equatable, CaseIterable {
     /// Two cases rather than one `Dimension`, because `Dimension` would let a
     /// caller ask for milliliters in grams and get a number back: `Measurement`
     /// converts through base units, and across dimensions that arithmetic is
-    /// meaningless rather than refused. The format defines no mass⇄volume
-    /// conversion — water's density moves with temperature — so a caller
-    /// switching on this handles each dimension itself.
+    /// meaningless rather than refused. The format's count of 1 mL as 1 g is no
+    /// Foundation conversion, and the unit a volume is shown in stays
+    /// milliliters, so a caller switching on this handles each dimension itself.
     public enum FoundationUnit: Equatable, Sendable {
         case mass(UnitMass)
         case volume(UnitVolume)

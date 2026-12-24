@@ -36,10 +36,25 @@ struct ReadmeSamplesTests {
         #expect(recipe.title == "Tetsu Kasuya 4:6")
         #expect(recipe.methodSlug == "pour_over")
         #expect(recipe.coffeeGrams == 20)
-        #expect(recipe.waterGrams == 300)
+        #expect(recipe.waterNominalGrams == 300)
         #expect(recipe.ratio == 15)
         #expect(recipe.pourSteps.map(\.atSeconds) == [0, 45])
         #expect(recipe.pourSteps.map(\.cumulativeWater) == [.grams(60), .grams(120)])
+    }
+
+    @Test("the skipped-recipe sample prints the place and the reason")
+    func skippedRecipeSample() throws {
+        let data = Data(#"""
+        {"coffeejson":"1.4","recipes":[{"title":"No dose","water":{"value":250,"unit":"gram"}},
+          {"title":"V60","coffee":{"value":15,"unit":"gram"},"water":{"value":250,"unit":"gram"}}]}
+        """#.utf8)
+        let imported = try Codec.decodeDocument(data)
+        var printed: [String] = []
+        for skipped in imported.skippedRecipes {
+            printed.append("\(skipped.index) \(skipped.reason)")
+        }
+        #expect(printed == [#"0 validation(CoffeeJSON.ImportError.Validation.missingRequiredField("coffee"))"#])
+        #expect(imported.recipes.map(\.title) == ["V60"])
     }
 
     @Test("an import failure names its kind, and a validation fault names none")
@@ -131,7 +146,7 @@ struct ReadmeSamplesTests {
         let round = try ShareLink.importDocument(from: url)
         #expect(round.recipes.first?.title == "Edited")
         #expect(round.recipes.first?.coffeeGrams == 18)   // owned: the typed value wins
-        #expect(round.recipes.first?.waterGrams == 250)   // unowned: the raw rides out
+        #expect(round.recipes.first?.waterNominalGrams == 250)   // unowned: the raw rides out
         let raw = try #require(round.recipes.first?.rawJSON)
         let object = try #require(try JSONSerialization.jsonObject(with: raw) as? [String: Any])
         #expect(object["notes"] as? String == "a field the model never modeled")
@@ -158,7 +173,7 @@ struct ReadmeSamplesTests {
     func changeOneValueSample(water: String) throws {
         func document(dose: Int) -> Data {
             Data(#"""
-            {"coffeejson":"1.3",
+            {"coffeejson":"1.4",
              "beans":[{"name":"Nano Challa","from_a_later_minor":1}],
              "recipes":[{"title":"V60","coffee":{"value":\#(dose),"unit":"gram"},\#(water),
                "grind":{"grinder":{"id":"comandante-c40"}},"from_a_later_minor":1}]}

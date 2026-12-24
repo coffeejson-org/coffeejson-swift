@@ -12,17 +12,23 @@ public struct ImportedDocument: Equatable, Hashable, Sendable {
     /// The software that wrote this document. Informational: nothing here reads
     /// it, and a consumer must not change how it imports because of it.
     public var generator: Generator?
+    /// The recipes of the document that this model could not hold, in document
+    /// order. Each was left out of ``recipes``, and the rest of the document
+    /// was read: tell the user that a recipe was left out.
+    public var skippedRecipes: [SkippedRecipe]
 
     public init(
         beans: [ImportedBean] = [],
         recipes: [ImportedRecipe] = [],
         tastings: [ImportedTasting] = [],
-        generator: Generator? = nil
+        generator: Generator? = nil,
+        skippedRecipes: [SkippedRecipe] = []
     ) {
         self.beans = beans
         self.recipes = recipes
         self.tastings = tastings
         self.generator = generator
+        self.skippedRecipes = skippedRecipes
     }
 
     /// Co-location association: exactly one bean alongside ≥1 recipe means those
@@ -54,10 +60,14 @@ public struct ImportedDocument: Equatable, Hashable, Sendable {
     /// on a single *bean* and associates a coffee, so a tasting that names no
     /// recipe names none however few the document carries. An unresolved
     /// reference — including one to a duplicated id, which makes the document
-    /// malformed there — leaves the tasting unlinked and is never an error.
+    /// malformed there — leaves the tasting unlinked and is never an error. An
+    /// id that one of ``skippedRecipes`` states counts too: the tasting may be
+    /// of the recipe that was left out.
     public func associatedRecipe(forTastingAt index: Int) -> ImportedRecipe? {
-        guard tastings.indices.contains(index) else { return nil }
-        return recipes.referenced(by: tastings[index].recipeRef)
+        guard tastings.indices.contains(index), let ref = tastings[index].recipeRef,
+              !skippedRecipes.contains(where: { $0.id?.utf8.elementsEqual(ref.utf8) == true })
+        else { return nil }
+        return recipes.referenced(by: ref)
     }
 
     /// The coffee a tasting was brewed with, resolved **independently** of the
@@ -73,5 +83,24 @@ public struct ImportedDocument: Equatable, Hashable, Sendable {
         guard tastings.indices.contains(index) else { return nil }
         if let ref = tastings[index].beanRef { return beans.referenced(by: ref) }
         return beans.count == 1 ? beans[0] : nil
+    }
+}
+
+/// A recipe that a document states and ``ImportedDocument/recipes`` leaves out,
+/// because it lacks a quantity this model needs: its dose, its brew water or
+/// ratio on a water basis, or its yield on a yield basis.
+public struct SkippedRecipe: Equatable, Hashable, Sendable {
+    /// Its place among the document's recipes, counting from 0. An element of
+    /// `recipes` that is not an object is ignored and does not count.
+    public let index: Int
+    /// The recipe's own `id`, where it states one.
+    public let id: String?
+    /// Why it was left out.
+    public let reason: ImportError
+
+    public init(index: Int, id: String? = nil, reason: ImportError) {
+        self.index = index
+        self.id = id
+        self.reason = reason
     }
 }

@@ -13,8 +13,10 @@ import Foundation
 /// the typed views over this field, one set per kind of measurement.
 ///
 /// Brew water is the one quantity a publisher may state by volume, so
-/// `milliliter` appears there; no mass⇄volume conversion is defined, because
-/// water's density moves with temperature.
+/// `milliliter` appears there. The format counts 1 mL of brew water as 1 g, and
+/// ``ImportedRecipe/waterNominalGrams`` and ``WaterTarget/nominalGrams`` are where
+/// that count is made. ``grams`` never makes it: this type also carries a
+/// dose, a yield and an addition, where `milliliter` is no unit at all.
 ///
 /// ## Windows
 ///
@@ -112,8 +114,7 @@ public struct Quantity: Codable, Equatable, Sendable, Hashable {
     }
 
     /// Canonical volume, or `nil` when this quantity states a mass instead —
-    /// the two-case bridge makes that the caller's explicit branch, because the
-    /// format defines no conversion between them.
+    /// the two-case bridge makes that the caller's explicit branch.
     private func asMilliliters(_ n: Double?) -> Double? {
         guard let n, case let .volume(volumeUnit) = KnownWaterUnit(rawValue: unit)?.foundationUnit
         else { return nil }
@@ -182,9 +183,9 @@ public struct Quantity: Codable, Equatable, Sendable, Hashable {
 
     /// The single stated volume in canonical milliliters, `nil` when this is not
     /// a volume **or for a window** — see the type's Windows note.
-    /// **No mass⇄volume conversion is defined**: 225 mL of water at
-    /// 92 °C is ≈216.8 g, so a consumer that needs the other kind applies its own
-    /// model and must not present the result as the author's figure.
+    /// For brew water the format counts 1 mL as 1 g, so this number is also the
+    /// water's nominal mass in grams. ``grams`` stays `nil` for it, because a
+    /// dose or a yield in milliliters has no mass.
     public var milliliters: Double? { asMilliliters(value) }
     public var minMilliliters: Double? { asMilliliters(min) }
     public var maxMilliliters: Double? { asMilliliters(max) }
@@ -197,4 +198,21 @@ public struct Quantity: Codable, Equatable, Sendable, Hashable {
     /// Same derivation and labeling obligation as ``effectiveGrams``; `nil`
     /// when this is not a volume.
     public var effectiveMilliliters: Double? { milliliters ?? midpointMilliliters }
+}
+
+extension Quantity {
+    /// The quantity as a reader takes it: beside a `value`, a `min` and a `max`
+    /// state nothing more, so the value is read alone.
+    var asRead: Quantity {
+        value != nil && (min != nil || max != nil) ? Quantity(value: value, unit: unit) : self
+    }
+
+    /// A mass, a quantity of brew water or a pressure as a reader takes it:
+    /// `nil` where its value, or with no value a bound of its window, is 0 or
+    /// below, because such a quantity states nothing. Not for a temperature or
+    /// an altitude, which can be 0 or below.
+    var positive: Quantity? {
+        let read = asRead
+        return [read.value, read.min, read.max].allSatisfy { $0 ?? 1 > 0 } ? read : nil
+    }
 }

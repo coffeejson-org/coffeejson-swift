@@ -2,41 +2,36 @@ import Testing
 import Foundation
 @testable import CoffeeJSON
 
-/// The decoder reads the shapes the published schema defines, and only those.
+/// A modeled member with the wrong JSON type is ignored, not repaired.
 ///
-/// This package is the format's Swift **reference implementation**, and it is
-/// the first thing an implementer reads. A decoder more permissive than its own
-/// specification teaches that specification wrong: the shape the schema rejects
-/// goes on circulating because one reader keeps accepting it, and the next
-/// implementer copies the reader, not the schema.
-///
-/// The cost is accepted: a document in a shape the schema rejects fails to
-/// decode rather than degrading. No build can mint one, because a reader that
-/// cannot import a shape cannot re-emit it either.
-@Suite("Rejected field shapes")
+/// The format repairs one shape by name, a number in a grind's `setting`. A
+/// string where a list belongs is not that shape, so it reads as absent, and
+/// the document is read.
+@Suite("Field shapes the format does not repair")
 struct RejectedFieldShapesTests {
-    @Test("a bean's process written as a bare string does not decode")
-    func beanProcessAsString() {
-        #expect(throws: DecodingError.self) {
-            try decodeWireDocument(#"{"coffeejson":"1.0","beans":[{"name":"Nano Challa","process":"washed"}]}"#)
-        }
+    @Test("a bean's process written as a bare string reads as absent")
+    func beanProcessAsString() throws {
+        let bean = try #require(try decodeWireDocument(
+            #"{"coffeejson":"1.0","beans":[{"name":"Nano Challa","process":"washed"}]}"#).beans?.first)
+        #expect(bean.name == "Nano Challa")
+        #expect(bean.process == nil)
     }
 
-    @Test("an origin item's process written as a bare string does not decode")
-    func originItemProcessAsString() {
-        #expect(throws: DecodingError.self) {
-            try decodeWireDocument(#"{"coffeejson":"1.0","beans":[{"name":"Blend","origin":{"items":[{"country":"ET","process":"natural"}]}}]}"#)
-        }
+    @Test("an origin item's process written as a bare string reads as absent")
+    func originItemProcessAsString() throws {
+        let item = try #require(try decodeWireDocument(
+            #"{"coffeejson":"1.0","beans":[{"name":"Blend","origin":{"items":[{"country":"ET","process":"natural"}]}}]}"#
+        ).beans?.first?.origin?.items?.first)
+        #expect(item.country == "ET")
+        #expect(item.process == nil)
     }
 
-    // Through the codec the same failure arrives in this package's own
-    // vocabulary rather than as a Foundation error — the contract every other
-    // wrong-typed field already keeps.
-    @Test("the codec names the field rather than leaking a DecodingError")
-    func throughTheCodec() {
-        #expect(throws: ImportError.validation(.wrongFieldType(field: "process"))) {
-            try Codec.decodeDocument(Data(#"{"coffeejson":"1.0","beans":[{"name":"N","process":"washed"}]}"#.utf8))
-        }
+    @Test("through the codec the bean imports with no process")
+    func throughTheCodec() throws {
+        let document = try Codec.decodeDocument(
+            Data(#"{"coffeejson":"1.0","beans":[{"name":"N","process":"washed"}]}"#.utf8))
+        #expect(document.beans.first?.name == "N")
+        #expect(document.beans.first?.process == [])
     }
 
     // A singular `producer` is an unknown key: ignored on decode like any
@@ -65,10 +60,10 @@ struct RejectedFieldShapesTests {
         #expect(item.producers?.map(\.name) == ["Ato Ayana"])
     }
 
-    @Test("a process that is neither a string nor a list is still a decode failure")
-    func processWrongTypeEntirely() {
-        #expect(throws: DecodingError.self) {
-            try decodeWireDocument(#"{"coffeejson":"1.0","beans":[{"name":"Nano Challa","process":42}]}"#)
-        }
+    @Test("a process that is neither a string nor a list reads as absent too")
+    func processWrongTypeEntirely() throws {
+        let bean = try #require(try decodeWireDocument(
+            #"{"coffeejson":"1.0","beans":[{"name":"Nano Challa","process":42}]}"#).beans?.first)
+        #expect(bean.process == nil)
     }
 }

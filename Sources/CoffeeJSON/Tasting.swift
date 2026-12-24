@@ -106,7 +106,8 @@ public struct MeasuredCup: Codable, Sendable, Equatable, Hashable {
     public var tds: Double?
     /// The beverage mass actually **weighed** — a scale reading of this cup, as
     /// against a recipe's `yield`, which is the mass it aimed at. A consumer
-    /// deriving extraction yield prefers this one.
+    /// deriving extraction yield takes this one, and the recipe's only where this
+    /// member is absent.
     public var yield: Quantity?
 
     public init(tds: Double? = nil, yield: Quantity? = nil) {

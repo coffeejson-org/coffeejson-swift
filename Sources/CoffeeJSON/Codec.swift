@@ -13,7 +13,7 @@ public enum Codec {
 
     /// The version this build **emits**, stamped into every document `encode`
     /// produces. Its major is ``supportedMajorVersion``.
-    public static let currentVersion = "1.3"
+    public static let currentVersion = "1.4"
 
     /// The format's reserved media type — the `Content-Type` and `Accept` a
     /// CoffeeJSON document travels under. Registration awaits publication; until
@@ -52,35 +52,64 @@ public enum Codec {
     }
 
     /// Decode a whole document into an `ImportedDocument`. Each collection is an
-    /// array and an absent one reads as empty. Throws `.emptyDocument` when
-    /// neither `beans` nor `recipes` carries anything — tastings alone do not
-    /// make a document, because a tasting evaluates something.
+    /// array and an absent one reads as empty. A member of the wrong JSON type
+    /// is ignored, as an unknown member is, and so is an element of a
+    /// collection that is not an object.
+    ///
+    /// A recipe this model cannot hold, one left without its dose, without both
+    /// its brew water and its ratio on a water basis, or without its yield on a
+    /// yield basis, is left out and listed in
+    /// ``ImportedDocument/skippedRecipes``, and the rest of the document is
+    /// read. When that leaves no bean and no recipe, this throws the first such
+    /// recipe's error.
+    ///
+    /// Throws `.emptyDocument` when neither `beans` nor `recipes` holds an
+    /// object — tastings alone do not make a document, because a tasting
+    /// evaluates something.
     public static func decodeDocument(_ data: Data) throws -> ImportedDocument {
         let document = try decodedAndGated(data)
         // One untyped parse for every collection's raw slices. Best-effort:
         // the raw bytes are never a condition of import, so a failure here
         // leaves `rawJSON` nil and nothing else.
         let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
-        let rawBeanSlices = rawObjects(in: root, key: "beans")
-        let beans = (document.beans ?? []).enumerated().map { index, wire -> ImportedBean in
+        let wireBeans = document.beans ?? []
+        let rawBeanSlices = rawObjects(in: root, key: "beans", pairedWith: wireBeans.count)
+        let beans = wireBeans.enumerated().map { index, wire -> ImportedBean in
             var imported = importedBean(from: wire)
             imported.rawJSON = index < rawBeanSlices.count ? rawBeanSlices[index] : nil   // nil-in-place preserves alignment
             return imported
         }
-        let rawSlices = rawObjects(in: root, key: "recipes")
-        let recipes = try (document.recipes ?? []).enumerated().map { index, wire -> ImportedRecipe in
-            var imported = try importedRecipe(from: wire)
-            imported.rawJSON = index < rawSlices.count ? rawSlices[index] : nil
-            return imported
+        let wireRecipes = document.recipes ?? []
+        let rawSlices = rawObjects(in: root, key: "recipes", pairedWith: wireRecipes.count)
+        var recipes: [ImportedRecipe] = []
+        var skipped: [SkippedRecipe] = []
+        for (index, wire) in wireRecipes.enumerated() {
+            do {
+                var imported = try importedRecipe(from: wire)
+                imported.rawJSON = index < rawSlices.count ? rawSlices[index] : nil
+                recipes.append(imported)
+            } catch {
+                skipped.append(SkippedRecipe(index: index, id: wire.id, reason: error))
+            }
         }
         guard !beans.isEmpty || !recipes.isEmpty else {
-            throw ImportError.decode(.emptyDocument)
+            // One recipe that cannot be read is the whole fault, and its own
+            // error says what to fix where "empty" would not.
+            throw skipped.first?.reason ?? .decode(.emptyDocument)
         }
         // Tastings carry no raw slice, because nothing re-emits one.
-        let recipeIndex = ReferenceIndex(recipes)
-        let tastings = (document.tastings ?? []).map { importedTasting(from: $0, recipes: recipeIndex) }
+        let recipeIndex = ReferenceIndex(recipes, withoutIDs: skipped.compactMap(\.id))
+        let wireTastings = document.tastings ?? []
+        let statedYields = yieldMembers(in: root, pairedWith: wireTastings.count)
+        let tastings = wireTastings.enumerated().map { index, wire in
+            importedTasting(
+                from: wire,
+                statesYield: index < statedYields.count ? statedYields[index] : wire.measured?.yield != nil,
+                recipes: recipeIndex)
+        }
         return ImportedDocument(
-            beans: beans, recipes: recipes, tastings: tastings, generator: document.generator)
+            beans: beans, recipes: recipes, tastings: tastings, generator: importedGenerator(from: document.generator),
+            skippedRecipes: skipped)
     }
 
     /// Decode a single **recipe object**, not a document envelope — e.g. to read
@@ -102,10 +131,6 @@ public enum Codec {
 
     /// JSON-decode a bare `recipe` or `bean` object, reporting failures as
     /// ``ImportError``.
-    ///
-    /// `envelopeKey: nil` selects object mode. A bare object has no `coffeejson`
-    /// member, so no fault is a verdict on the envelope: a missing key always
-    /// reports itself and a wrong type always reports its field.
     private static func decodeObject<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
         // Before parsing, for the reason ``decodedAndGated(_:)`` gives.
         guard String(data: data, encoding: .utf8) != nil else { throw ImportError.decode(.notUTF8) }
@@ -113,23 +138,44 @@ public enum Codec {
         do {
             return try JSONDecoder().decode(type, from: data)
         } catch let error as DecodingError {
-            throw importError(from: error, envelopeKey: nil)
+            throw importError(from: error)
         } catch {
             throw ImportError.decode(.notJSON)
         }
     }
 
-    /// The document's already-parsed root, sliced per element of one collection.
+    /// The document's already-parsed root, sliced per object of one collection.
     ///
     /// Takes the parsed root rather than the bytes, so three collections cost one
     /// parse. The transport caps a share link, but this decoder is public and
     /// uncapped, and a document read from a file can be any size.
-    private static func rawObjects(in root: [String: Any], key: String) -> [Data?] {
-        guard let elements = root[key] as? [Any] else { return [] }
-        // Index-preserving on purpose: a slice that fails to re-serialize maps
-        // to nil in place, so a later element can never inherit an earlier
-        // element's bytes (`rawJSON` attaches by position).
-        return elements.map { try? shortestNumberData(withJSONObject: $0) }
+    private static func rawObjects(in root: [String: Any], key: String, pairedWith count: Int) -> [Data?] {
+        // A slice that fails to re-serialize maps to nil in place. Each object
+        // is passed on as it was parsed: cast to a Swift dictionary, its keys
+        // come back in another order on each read.
+        objects(in: root, key: key, pairedWith: count).map { try? shortestNumberData(withJSONObject: $0) }
+    }
+
+    /// One collection's parsed objects, in step with the typed read, or none
+    /// where the two do not pair.
+    private static func objects(in root: [String: Any], key: String, pairedWith count: Int) -> [Any] {
+        // The objects alone, as the typed read keeps them: an element that is
+        // not an object is ignored there, and kept here it would give every
+        // later element its neighbor's place. An object the typed read could
+        // not take would shift them the same way, so then none is given.
+        guard let elements = (root[key] as? [Any])?.filter({ $0 is [String: Any] }),
+              elements.count == count else { return [] }
+        return elements
+    }
+
+    /// Whether each tasting has a `measured.yield` member, whatever it holds.
+    ///
+    /// Why not a flag on ``MeasuredCup``, set as it decodes: the type is public
+    /// and `Equatable`, and two cups with the same members would differ by it.
+    private static func yieldMembers(in root: [String: Any], pairedWith count: Int) -> [Bool] {
+        objects(in: root, key: "tastings", pairedWith: count).map {
+            (($0 as? [String: Any])?["measured"] as? [String: Any])?["yield"] != nil
+        }
     }
 
     /// JSON-decode the envelope and apply the version gate.
@@ -137,8 +183,8 @@ public enum Codec {
     /// Three failures, not one, matching the names the scan-vector corpus uses:
     /// `.notUTF8` for bytes that are not text, `.notJSON` for text that is not
     /// JSON, `.notADocument` for JSON that is not this format. A reader told only
-    /// "malformed" cannot tell which of the three to fix. Faults *inside* a
-    /// document are a fourth thing and name their field instead.
+    /// "malformed" cannot tell which of the three to fix. A recipe that lacks a
+    /// quantity it needs is a fourth thing, and names the quantity.
     private static func decodedAndGated(_ data: Data) throws -> Document {
         // Before parsing: JSONDecoder reports a UTF-8 fault and a syntax fault
         // through one case, and they are different defects.
@@ -193,7 +239,7 @@ public enum Codec {
         do {
             return try JSONDecoder().decode(type, from: data)
         } catch let error as DecodingError {
-            throw importError(from: error, envelopeKey: "coffeejson")
+            throw importError(from: error)
         } catch {
             throw ImportError.decode(.notJSON)
         }
@@ -201,38 +247,18 @@ public enum Codec {
 
     /// Translate a `DecodingError` into this package's vocabulary.
     ///
-    /// `envelopeKey` names the member carrying the format's identity, and passing
-    /// it is what makes this the *envelope* reading. With it, two faults are
-    /// verdicts on the format rather than on a field, and they are the two the
-    /// spec's reference reader stops at: a document lacking that key is not this
-    /// format, and one whose identity member is not a string leaves it unreadable.
-    /// Pass `nil` for a bare object, where no key can mean either thing.
-    ///
-    /// Everything else names a field. The outcome is unchanged — the whole parse
-    /// still fails — but `.notADocument` for one bad value would report the
-    /// format as wrong when one field was.
+    /// A member of the wrong type is ignored where it is read and never arrives
+    /// here. What does is a fault of the root or, for a document, of its
+    /// `coffeejson` member: JSON that is not an object, or a member that is
+    /// missing, `null` or not a string. Each is JSON that is not this format.
     ///
     /// `dataCorrupted` stays `.notJSON`: Foundation reports a number or string
     /// it cannot hold the same way as a syntax fault, with no path to tell them
     /// apart by.
-    private static func importError(
-        from error: DecodingError, envelopeKey: String?
-    ) -> ImportError {
+    private static func importError(from error: DecodingError) -> ImportError {
         switch error {
-        case let .keyNotFound(key, _):
-            if let envelopeKey, key.stringValue == envelopeKey { return .decode(.notADocument) }
-            return .validation(.missingRequiredField(key.stringValue))
-        case let .typeMismatch(_, context), let .valueNotFound(_, context):
-            // A `null` where a value is required is JSON of the wrong type, not text that is not JSON.
-            let named = context.codingPath.filter { $0.intValue == nil }
-            guard let field = named.last?.stringValue else {
-                // JSON that is not an object names no field in the first place.
-                return .decode(.notADocument)
-            }
-            if let envelopeKey, named.count == 1, field == envelopeKey { return .decode(.notADocument) }
-            return .validation(.wrongFieldType(field: field))
-        default:
-            return .decode(.notJSON)
+        case .keyNotFound, .typeMismatch, .valueNotFound: .decode(.notADocument)
+        default: .decode(.notJSON)
         }
     }
 
@@ -313,7 +339,8 @@ extension Codec {
     static func labelingRegisteredGear(_ recipe: Recipe) -> Recipe {
         let labels = GearLabels.forLanguage()
         func labeled(_ gear: Gear?) -> Gear? {
-            guard var gear, gear.label?.isEmpty ?? true,
+            guard var gear,
+                  isBlank(gear.label),
                   let id = gear.id, let label = labels[id] else { return gear }
             gear.label = label
             return gear

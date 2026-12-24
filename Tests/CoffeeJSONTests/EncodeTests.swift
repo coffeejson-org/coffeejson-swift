@@ -39,7 +39,7 @@ struct EncodeTests {
 
         #expect(imported.title == "Café V60")
         #expect(imported.coffeeGrams == 15)
-        #expect(imported.waterGrams == 250)
+        #expect(imported.waterNominalGrams == 250)
         #expect(abs(try #require(imported.ratio) - 250.0 / 15.0) < 0.0001)
         #expect(imported.waterTemperatureCelsius == 92)
         #expect(imported.pourSteps.count == 2)
@@ -85,7 +85,7 @@ struct EncodeTests {
     @Test("the version is stamped under the `coffeejson` envelope key")
     func stampsVersionKey() throws {
         let json = String(decoding: try Codec.encode(document()), as: UTF8.self)
-        #expect(json.contains(#""coffeejson":"1.3""#))
+        #expect(json.contains(#""coffeejson":"1.4""#))
     }
 
     /// A quantity carrying a value JSON cannot write. Reachable from public API:

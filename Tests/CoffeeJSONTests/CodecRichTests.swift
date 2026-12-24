@@ -249,14 +249,61 @@ struct CodecRichTests {
         #expect(r.derivedQuantities.contains(.ratio))
     }
 
-    @Test("a missing required member names itself instead of reading as malformed")
-    func missingUnitNamesTheField() throws {
+    @Test("a stated ratio the windows bear out is the author's number, not a derived one",
+          arguments: ["gram", "milliliter"])
+    func statedRatioBorneOutByWindowsIsNotDerived(waterUnit: String) throws {
+        let both = try decodeRecipe("""
+        {"coffeejson":"1.0","recipes":[{"title":"x","coffee":{"min":25,"max":45,"unit":"gram"},
+          "water":{"min":375,"max":675,"unit":"\(waterUnit)"},"ratio":15}]}
+        """)
+        #expect(both.ratio == 15)
+        #expect(both.derivedQuantities == [.coffee, .water])
+
+        let oneSide = try decodeRecipe("""
+        {"coffeejson":"1.0","recipes":[{"title":"x","coffee":{"min":14,"max":16,"unit":"gram"},
+          "water":{"value":225,"unit":"\(waterUnit)"},"ratio":15}]}
+        """)
+        #expect(oneSide.ratio == 15)
+        #expect(oneSide.derivedQuantities == [.coffee])
+
+        let contradicted = try decodeRecipe("""
+        {"coffeejson":"1.0","recipes":[{"title":"x","coffee":{"value":15,"unit":"gram"},
+          "water":{"min":240,"max":260,"unit":"\(waterUnit)"},"ratio":12}]}
+        """)
+        #expect(contradicted.derivedQuantities == [.water, .ratio])
+    }
+
+    @Test("a measurement with no unit reads as absent, and the recipe beside it is read")
+    func aMeasurementWithNoUnitIsAbsent() throws {
         let json = #"""
-        {"coffeejson":"1.0","recipes":[{"title":"x","coffee":{"value":15},"water":{"value":250,"unit":"gram"}}]}
+        {"coffeejson":"1.0","recipes":[
+          {"title":"x","coffee":{"value":15,"unit":"gram"},"water":{"value":250,"unit":"gram"},"water_temp":{"value":93}}]}
         """#
-        #expect(throws: ImportError.validation(.missingRequiredField("unit"))) {
-            _ = try Codec.decodeDocument(Data(json.utf8))
-        }
+        let recipe = try #require(try Codec.decodeDocument(Data(json.utf8)).recipes.first)
+        #expect(recipe.waterTemperatureCelsius == nil)
+        #expect(recipe.coffeeGrams == 15)
+    }
+
+    @Test("an addition with no type is ignored, and the others are read")
+    func anAdditionWithNoTypeIsIgnored() throws {
+        let json = #"""
+        {"coffeejson":"1.0","recipes":[
+          {"title":"x","coffee":{"value":15,"unit":"gram"},"water":{"value":250,"unit":"gram"},
+           "additions":[{"amount":{"value":80,"unit":"gram"}},{"type":"ice"}]}]}
+        """#
+        #expect(try Codec.decodeDocument(Data(json.utf8)).recipes.first?.additions == [Addition(type: "ice")])
+    }
+
+    @Test("a rating with a fraction is no rating, and the tasting is read")
+    func aRatingWithAFractionIsAbsent() throws {
+        let json = #"""
+        {"coffeejson":"1.0","recipes":[
+          {"title":"x","coffee":{"value":15,"unit":"gram"},"water":{"value":250,"unit":"gram"}}],
+         "tastings":[{"rating":4.5,"note":"Sweet."},{"rating":4.0}]}
+        """#
+        let tastings = try Codec.decodeDocument(Data(json.utf8)).tastings
+        #expect(tastings.map(\.rating) == [nil, 4])
+        #expect(tastings.first?.note == "Sweet.")
     }
 
     @Test("encode stamps the build's version — a decoded envelope's claim never re-emits")

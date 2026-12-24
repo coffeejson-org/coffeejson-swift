@@ -3,6 +3,150 @@
 Changes to `coffeejson-swift`. Changes to the format itself are in the
 [format's changelog](https://github.com/coffeejson-org/coffeejson/blob/main/CHANGELOG.md).
 
+## [2.3.0] — 2026-12-24
+
+Writes CoffeeJSON 1.4: `Codec.currentVersion` is `"1.4"`. Every 1.x document
+still reads, and a document that breaks a producer rule is read as the format's
+[repairs](https://coffeejson.org/docs/spec/07-versioning.md#repairs) say, where
+this package refused it.
+
+### Added
+
+- `ImportedDocument.skippedRecipes` lists each recipe that `decodeDocument` left
+  out because this model cannot hold it, as a `SkippedRecipe` with its `index`
+  among the document's recipes, its `id` and the `reason`. The initializer takes
+  it with a default of none. `ImportError` and its three nested types are
+  `Hashable`, which a document that lists one needs.
+
+- `ImportedRecipe.steps` gives every step of `pourSteps` and `readOnlySteps` in
+  the author's order, each as an `ImportedStep`, `.pour` or `.readOnly`. An
+  untimed step between two pours has no time to be placed by, and a consumer had
+  to read `rawJSON` again to find where it stood.
+
+- `Recipe.finishWindowSeconds` and `ImportedRecipe.finishWindowSeconds` carry the
+  format's `finish_window_s`, a whole brew's time that its source prints as a
+  window, as a `FinishWindow` with `min` and `max`. A recipe that states only the
+  window has no `finishSeconds`. Until now the member was kept in `rawJSON` alone.
+
+- `ImportedReadOnlyStep.cumulativeWater` carries the water target of a step that
+  states no time. Such a step lost its `to_water` in the typed view, and a step
+  that stated nothing else was dropped. A windowed target reads as its midpoint
+  and sets `DerivedQuantities.steps`, as a timed pour's does.
+
+- `ImportedRecipe.water` is the brew water as the document states it, with
+  its unit: 225 mL stays `milliliter`, a window stays a window, and ounces stay
+  ounces. It is the reading to store and to share again. A recipe that states
+  only a ratio has the ratio times the dose, in the dose's unit, as the other
+  reference readers give it. It is read-only, because set alone it would leave
+  the mass to brew with as it was; the initializer takes it.
+
+- `ImportedRecipe.waterNominalGrams` is the brew water as a mass in grams, the
+  reading to brew, scale and compare with: 225 for 225 mL and for 225 g, `nil`
+  only on a yield basis.
+
+- `WaterTarget.nominalGrams` reads a pour step's target as a mass in grams,
+  with 1 mL counted as 1 g, whichever unit it was stated in. A target in
+  milliliters and one in grams compare on one scale. The enum's cases still say
+  which unit to show.
+
+### Changed
+
+- **A member of the wrong JSON type is ignored, and the rest of the document is
+  read.** `decodeDocument`, `importedRecipe(from:)`, `importedBean(from:)` and a
+  `JSONDecoder` on any wire type threw for a string where a number belongs, an
+  array where an object belongs or a `null`, at any depth. Each now reads the
+  member as absent. An element of the wrong type in a list is ignored and the
+  list keeps its others. So `decodeDocument` returns where it threw
+  `wrongFieldType`, and no reader in this package throws that case any more.
+
+- An element of `beans`, `recipes` or `tastings` that is not an object is
+  ignored and does not count, where it refused the document. A document left
+  with no bean and no recipe is `emptyDocument`.
+
+- A recipe with no title imports. `ImportedRecipe.title` is `""` where the
+  title is missing, blank or of the wrong type, and `decodeDocument` threw
+  `missingRequiredField("title")`. Show a placeholder of your own for it.
+
+- A recipe left without its dose, without both `water` and `ratio` on a water
+  basis, or without `yield` on a yield basis, is left out of `recipes` and
+  listed in `skippedRecipes`, and the rest of the document is read.
+  `decodeDocument` threw that recipe's error for the whole document. It still
+  throws it when no bean and no recipe is left. A tasting that names a skipped
+  recipe's `id` is linked to no recipe.
+
+- A mass, a quantity of brew water or a pressure whose `value`, `min` or `max`
+  is 0 or below reads as absent: a dose, `water`, `yield`, `pressure`, a step's
+  `to_water`, an addition's `amount` and a tasting's measured yield. A step
+  whose `to_water` is such a quantity is in `readOnlySteps`, in its place,
+  where it was a timed pour to 0 g. A recipe whose dose is 0 is skipped, where
+  it imported with a dose of 0. A temperature and an altitude are read as
+  written.
+
+- Text shown to a person that is empty or whitespace alone reads as absent, and
+  a list drops its blank entries. Each was carried as written and showed as a
+  blank name or line. On a recipe: `description`, `notes`, `grindSetting`, a
+  timed pour's `label`, an addition's `note`, a filter's `label`, and the
+  `brand`, `model`, `variant` and `label` of gear, so `displayLabel` falls back
+  to the next name the gear has. On a bean and its origin items: every name,
+  `region`, `harvestTime`, `dryingMethod`, `productionRoaster`, `description`,
+  `varietals`, `roasterNotes` and `certifications`. On a credit, its `role`. On
+  a tasting, `note` and `descriptors`. On a generator, `version`, and one with a
+  blank `name` is `nil`. An addition whose `type` is blank is kept, with a
+  `type` of `""`. Text that is not blank is read as before, and the wire types
+  and `rawJSON` keep blank text as written.
+
+- Beside a `value`, a `min` and a `max` are not read. An `ImportedAltitude` has
+  its `valueMeters` alone, and an addition's `amount` and `temperature` carry
+  the value alone. Each carried all three.
+
+- A number in a grind's `setting` reads as its text, as a plain decimal: `22`
+  and `22.0` as `"22"`, `6.5` as `"6.5"`. It refused the document.
+
+- A `rating` with a fraction, a measurement with no `unit` and an addition with
+  no `type` read as absent, where each refused the document, the first as text
+  that is not JSON.
+
+- Brew water stated in milliliters counts 1 mL as 1 g, the format's nominal
+  conversion for brew water. `ImportedRecipe.ratio` is computed from that
+  mass, so 15 g of coffee to 225 mL of water reads 15, where it was the `ratio`
+  the document stated, or `nil` when it stated none. A `ratio` stated beside
+  such water is recomputed when the measurements contradict it, as it is beside
+  a mass, and a window in milliliters sets `DerivedQuantities.water` and
+  `.ratio` as a window in grams does.
+
+  The count is for brew water alone. `Quantity.grams` is still `nil` for
+  `milliliter`, so a dose, a yield or an addition in milliliters reads as
+  absent.
+
+- `DerivedQuantities.ratio` is clear when the document states a `ratio` and
+  the windows beside it bear it out, as 25–45 g of coffee to 375–675 g of water
+  at 15 does. That ratio is the author's number, the one field that couples two
+  windows, and a consumer showed it as derived. A ratio computed from a window
+  that differs from the stated one is still marked.
+
+### Deprecated
+
+- `ImportedRecipe.waterGrams` keeps the meaning it has in 2.2: the stated mass,
+  and `nil` for water stated in milliliters. Its deprecation message asks for a
+  choice between `waterNominalGrams`, to brew with, and `water`, to store and
+  share again. The file keeps `milliliter` as its author wrote it, so the
+  lossless reading has to be the one a consumer reaches for, and a consumer
+  that stored the mass would share 225 mL again as 225 g.
+
+### Fixed
+
+- A title of a zero-width space (U+200B) alone imports, because the schema
+  accepts it. Foundation counts that character as whitespace and the schema does
+  not, so `Codec` refused the document. Other human text keeps the character
+  too.
+
+- A recipe whose `grind.microns_approx` is 2^63 (about 9.2e18) or more imports.
+  It stopped the process, and the schema allows the number.
+
+- A tasting's weighed `yield` with a unit and no number gives no
+  `extractionYieldPercent`. The recipe's `yield` stood in for it, and it stands
+  in only where the tasting states no `yield`.
+
 ## [2.2.1] — 2026-12-12
 
 ### Fixed

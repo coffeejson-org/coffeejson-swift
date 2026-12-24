@@ -1,28 +1,31 @@
 import Foundation
 
 /// Wire DTO → `Imported*` projection: the format's *semantics* half, as against
-/// the envelope reading in `Codec.swift`. Unit canonicalization, required-field
-/// enforcement, window midpointing and step mapping live here.
+/// the envelope reading in `Codec.swift`. Unit canonicalization, the quantities
+/// a recipe needs, window midpointing and step mapping live here.
 extension Codec {
-    // Not `.whitespacesAndNewlines`: it counts U+0085 and not U+FEFF, the reverse
-    // of the schema's `\s`, and a title is blank exactly when the schema's `\S` fails.
-    static let schemaWhitespace = CharacterSet.whitespacesAndNewlines
-        .subtracting(CharacterSet(charactersIn: "\u{0085}"))
-        .union(CharacterSet(charactersIn: "\u{FEFF}"))
+    // ECMA-262's `\s` spelled out, and not `.whitespacesAndNewlines`, which counts
+    // U+0085 and U+200B and not U+FEFF: a title is blank exactly when the
+    // schema's `\S` fails.
+    static let schemaWhitespace = CharacterSet(
+        charactersIn: "\t\n\u{000B}\u{000C}\r \u{00A0}\u{1680}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}")
+        .union(CharacterSet(charactersIn: "\u{2000}"..."\u{200A}"))
 
-    static func importedRecipe(from wire: Recipe) throws -> ImportedRecipe {
-        let title = (wire.title ?? "").trimmingCharacters(in: schemaWhitespace)
-        guard !title.isEmpty else { throw ImportError.validation(.missingRequiredField("title")) }
+    static func importedRecipe(from wire: Recipe) throws(ImportError) -> ImportedRecipe {
+        // A recipe with no title, or a blank one, is read: a title carries
+        // nothing a brew needs, and the consumer shows a placeholder of its own.
+        let title = nonEmpty(wire.title) ?? ""
 
         // Required, in canonical grams; an unrecognized unit reads as absent, and
         // representable-range bounds are a *consumer* policy. A stated window
         // midpoints and records that in `derivedQuantities` — refusing the recipe
         // would lose a document the format carries perfectly well.
         var derived: DerivedQuantities = []
-        guard let coffeeGrams = wire.coffee?.effectiveGrams else {
+        let coffee = wire.coffee?.positive
+        guard let coffeeGrams = coffee?.effectiveGrams else {
             throw ImportError.validation(.missingRequiredField("coffee"))
         }
-        derived.insert(.coffee, ifWindow: wire.coffee)
+        derived.insert(.coffee, ifWindow: coffee)
 
         // Which of water and yield is required depends on basis, which is
         // authoritative and defaults to `water`. An unrecognized value never
@@ -32,51 +35,52 @@ extension Codec {
         // spurious missing-water error. The order is the spec's, because a
         // water-basis recipe MAY state a yield too and a bare which-is-present
         // test would read one as a shot: water or ratio first, then yield.
-        let statedWater = wire.water.flatMap {
+        let statedWater = wire.water?.positive.flatMap {
             $0.hasMagnitude && KnownWaterUnit(rawValue: $0.unit) != nil ? $0 : nil
         }
+        let yield = wire.yield?.positive
         let basis: QuantityBasis
         if let raw = wire.basis {
             basis = QuantityBasis(rawValue: raw)
-                ?? ((statedWater == nil && wire.ratio == nil && wire.yield != nil) ? .yield : .water)
+                ?? ((statedWater == nil && wire.ratio == nil && yield != nil) ? .yield : .water)
         } else {
             basis = .whenUnstated
         }
 
         // The yield reads the same way whatever the basis; only whether it is
         // required differs, which the yield-basis branch below states.
-        let statedYield = wire.yield?.effectiveGrams
-        derived.insert(.yield, ifWindow: wire.yield)
+        let statedYield = yield?.effectiveGrams
+        derived.insert(.yield, ifWindow: yield)
 
+        let water: Quantity?
         let waterGrams: Double?
         let yieldGrams: Double?
         let ratio: Double?
         let waterStatedByVolume: Bool
         let waterMilliliters: Double?
-        var waterFromRatio = false
         if basis == .yield {
             guard let y = statedYield else { throw ImportError.validation(.missingRequiredField("yield")) }
             yieldGrams = y
+            water = nil
             waterGrams = nil                        // a shot states no brew water
-            ratio = coffeeGrams > 0 ? y / coffeeGrams : wire.ratio
+            // Nor a `ratio`, which is water to coffee: one stated here is ignored.
+            ratio = y / coffeeGrams
             waterStatedByVolume = false
             waterMilliliters = nil
-        } else if let water = statedWater {
-            // Brew water is the one quantity a publisher may state by volume, and
-            // no mass<->volume conversion is defined, because water's density
-            // moves with temperature. A volume-stated recipe therefore has no
-            // water *mass* to brew by: `waterGrams` and `ratio` are `nil`,
-            // `waterStatedByVolume` says which absence this is, and the stated
-            // volume is surfaced as `waterMilliliters`. Absent rather than zero,
-            // because zero is a quantity a person could pour and this is the
-            // absence of one — and the recipe still imports.
-            let w = water.effectiveGrams
-            derived.insert(.water, ifWindow: water)
-            waterGrams = w                         // nil exactly when volume-stated
-            waterStatedByVolume = water.unit == KnownWaterUnit.milliliter.rawValue
-            waterMilliliters = waterStatedByVolume ? water.effectiveMilliliters : nil
+        } else if let stated = statedWater {
+            // Not a milliliter case inside `effectiveGrams`: the format counts
+            // 1 mL as 1 g for brew water and for nothing else, and
+            // `effectiveGrams` also reads a dose, a yield and an addition.
+            let w = stated.effectiveGrams ?? stated.effectiveMilliliters
+            derived.insert(.water, ifWindow: stated)
+            water = stated
+            waterGrams = stated.effectiveGrams
+            waterStatedByVolume = stated.unit == KnownWaterUnit.milliliter.rawValue
+            waterMilliliters = waterStatedByVolume ? stated.effectiveMilliliters : nil
             yieldGrams = statedYield                // a water-basis doc may still carry a measured yield
-            ratio = (coffeeGrams > 0 && w != nil) ? w! / coffeeGrams : wire.ratio
+            // The measurements are authoritative, by volume as by mass, so a
+            // stated `ratio` beside them is not read.
+            ratio = w.map { $0 / coffeeGrams }
         } else if let stated = wire.ratio, stated.isFinite, stated > 0 {
             // Of `water` and `ratio` a recipe needs one, not both: the dose is
             // required either way, so each fixes the other, and only a recipe
@@ -88,11 +92,14 @@ extension Codec {
             // windowed dose is the one place a midpoint enters, and scaling by a
             // constant carries it through, so `.water` says a midpoint is in it
             // while `.ratio` stays clear — the ratio was stated, not computed.
-            waterFromRatio = true
             waterGrams = coffeeGrams * stated
+            water = coffee.map { dose in
+                Quantity(value: dose.value.map { $0 * stated }, min: dose.min.map { $0 * stated },
+                         max: dose.max.map { $0 * stated }, unit: dose.unit)
+            }
             // The flag reads `coffee`, not `water`, because the midpoint enters
             // through the dose.
-            if wire.coffee?.isWindow == true { derived.insert(.water) }
+            if coffee?.isWindow == true { derived.insert(.water) }
             waterStatedByVolume = false
             waterMilliliters = nil
             yieldGrams = statedYield
@@ -104,26 +111,28 @@ extension Codec {
             throw ImportError.validation(.missingRequiredField("water"))
         }
 
-        derived.insert(.waterTemperature, ifWindow: wire.waterTemp)
-        derived.insert(.pressure, ifWindow: wire.pressure)
+        let waterTemp = wire.waterTemp?.asRead
+        let pressure = wire.pressure?.positive
+        derived.insert(.waterTemperature, ifWindow: waterTemp)
+        derived.insert(.pressure, ifWindow: pressure)
 
-        let (pours, readOnly, derivedPour) = pourSteps(from: wire.steps)
-        if derivedPour { derived.insert(.steps) }
+        let (pours, readOnly, stepIsPour, derivedWater) = pourSteps(from: wire.steps)
+        if derivedWater { derived.insert(.steps) }
         // A ratio computed from midpointed operands is itself derived.
         if basis == .yield {
-            if coffeeGrams > 0, wire.yield?.isWindow == true || wire.coffee?.isWindow == true {
+            if yield?.isWindow == true || coffee?.isWindow == true {
                 derived.insert(.ratio)
             }
-        } else if !waterFromRatio, let water = waterGrams, water > 0,
-                  wire.water?.isWindow == true || wire.coffee?.isWindow == true {
-            // Not when the water came from the ratio: there the ratio is the
-            // author's stated number, and no arithmetic of ours produced it.
+        } else if let ratio, ratio != wire.ratio,
+                  statedWater?.isWindow == true || coffee?.isWindow == true {
+            // Not a stated ratio the windows bear out: it is the author's
+            // number, and the one field that couples two windows.
             derived.insert(.ratio)
         }
 
         let labels = GearLabels.forLanguage()
 
-        return ImportedRecipe(
+        var imported = ImportedRecipe(
             id: wire.id,
             title: title,
             coffeeGrams: coffeeGrams,
@@ -131,77 +140,99 @@ extension Codec {
             ratio: ratio,
             waterStatedByVolume: waterStatedByVolume,
             waterMilliliters: waterMilliliters,
-            waterTemperatureCelsius: wire.waterTemp?.effectiveCelsius,
+            water: water,
+            waterTemperatureCelsius: waterTemp?.effectiveCelsius,
             derivedQuantities: derived,
-            brewer: wire.brewer,
-            basket: wire.basket,
-            filter: wire.filter,
+            brewer: shown(wire.brewer),
+            basket: shown(wire.basket),
+            filter: wire.filter.map { Filter(material: $0.material, label: present($0.label)) },
             grindDescription: grindDescription(wire.grind, labels),
-            grinder: wire.grind?.grinder,
-            grindSetting: wire.grind?.setting,
+            grinder: shown(wire.grind?.grinder),
+            grindSetting: present(wire.grind?.setting),
             grindSize: wire.grind?.size,
             pourSteps: pours,
             finishSeconds: wire.finishSeconds,
+            finishWindowSeconds: wire.finishWindowSeconds.flatMap {
+                $0.min == nil && $0.max == nil ? nil : $0
+            },
             methodSlug: wire.method,
             brewerLabel: gearLabel(wire.brewer, labels),
             micronsApprox: wire.grind?.micronsApprox,
             readOnlySteps: readOnly,
             yieldGrams: yieldGrams,
-            pressureBar: wire.pressure?.effectiveBar,
+            pressureBar: pressure?.effectiveBar,
             preinfusionSeconds: wire.preinfusionSeconds,
             basis: basis,
-            notes: wire.notes,
-            additions: wire.additions ?? [],
+            notes: present(wire.notes),
+            additions: (wire.additions ?? []).map {
+                // `type` is not optional, so a blank one is "", as a blank title
+                // is. Left out instead, the addition would lose its amount.
+                Addition(type: present($0.type) ?? "", amount: $0.amount?.positive,
+                         temperature: $0.temperature?.asRead, note: present($0.note))
+            },
             author: wire.author.flatMap(importedParty(from:)),
             basedOn: wire.basedOn,
             images: wire.images ?? [],
-            description: wire.description,
+            description: present(wire.description),
             datePublished: wire.datePublished.flatMap(CalendarDay.init(iso8601:)),
             beanRef: wire.beanRef,
             recommended: wire.recommended ?? false)
+        // Pours and then read-only steps is the order of a recipe that records
+        // none, so it is not recorded: a recipe built by hand with the same
+        // members equals this one.
+        imported.stepIsPour = stepIsPour.drop(while: { $0 }).contains(true) ? stepIsPour : []
+        return imported
     }
 
     /// Split the wire steps into timed pours and a read-only list. A step becomes
     /// a timed pour when it carries both `at_s` and a usable `to_water` —
     /// scheduled on its **data, not its `kind`**, so any water-bearing kind (a
     /// timed `bloom`, say) is scheduled rather than dropped. A windowed `to_water`
-    /// schedules on the midpoint and reports it through `derivedPour`.
+    /// reads as the midpoint and reports it through `derivedWater`.
     ///
     /// A step with no schedulable pair is **surfaced, never dropped** — the
     /// spec's own espresso example is `{"kind": "tamp"}`, and an unmodeled step
     /// is displayed rather than an error. Only a step that states nothing at all
     /// is dropped. Array order is preserved throughout.
     ///
-    /// `to_water` is carried through as **cumulative water in the dimension it
-    /// was stated**: a mass in canonical grams, a volume in milliliters, never
-    /// one converted to the other. Rescaling to a consumer's storage model is the
-    /// consumer's job.
+    /// `to_water` is carried through as **cumulative water in the unit it was
+    /// stated**: a mass in canonical grams, a volume in milliliters. The two
+    /// compare on one scale through ``WaterTarget/nominalGrams``. Rescaling to a
+    /// consumer's storage model is the consumer's job.
     private static func pourSteps(
         from steps: [Step]?
-    ) -> (pours: [ImportedPourStep], readOnly: [ImportedReadOnlyStep], derivedPour: Bool) {
-        guard let steps else { return ([], [], false) }
+    ) -> (pours: [ImportedPourStep], readOnly: [ImportedReadOnlyStep], isPour: [Bool], derivedWater: Bool) {
+        guard let steps else { return ([], [], [], false) }
         var pours: [ImportedPourStep] = []
         var readOnly: [ImportedReadOnlyStep] = []
-        var derivedPour = false
+        var isPour: [Bool] = []
+        var derivedWater = false
         for step in steps {
-            if let at = step.atSeconds, let water = waterTarget(step.toWater) {
-                if step.toWater?.isWindow == true { derivedPour = true }
+            let stated = step.toWater?.positive
+            let target = waterTarget(stated)
+            if target != nil, stated?.isWindow == true { derivedWater = true }
+            if let at = step.atSeconds, let water = target {
                 pours.append(ImportedPourStep(
                     atSeconds: at, cumulativeWater: water,
-                    label: step.label, instruction: nonEmpty(step.instruction),
+                    label: present(step.label), instruction: nonEmpty(step.instruction),
                     kind: step.kind,
                     actionDurationSeconds: step.actionDurationSeconds))
+                isPour.append(true)
             } else {
                 let carried = ImportedReadOnlyStep(
                     kind: step.kind,
                     atSeconds: step.atSeconds,
+                    cumulativeWater: target,
                     actionDurationSeconds: step.actionDurationSeconds,
                     instruction: nonEmpty(step.instruction),
                     label: nonEmpty(step.label))
-                if carried.statesSomething { readOnly.append(carried) }
+                if carried.statesSomething {
+                    readOnly.append(carried)
+                    isPour.append(false)
+                }
             }
         }
-        return (pours, readOnly, derivedPour)
+        return (pours, readOnly, isPour, derivedWater)
     }
 
     private static func waterTarget(_ quantity: Quantity?) -> WaterTarget? {
@@ -213,10 +244,35 @@ extension Codec {
 
     /// Trimmed human text, or `nil` when the document stated only whitespace: a
     /// blank string states nothing, and `title` is trimmed on the same rule.
-    private static func nonEmpty(_ text: String?) -> String? {
+    static func nonEmpty(_ text: String?) -> String? {
         guard let trimmed = text?.trimmingCharacters(in: schemaWhitespace),
               !trimmed.isEmpty else { return nil }
         return trimmed
+    }
+
+    /// Whether text a person reads states nothing. The one test for it: an `id`
+    /// or a reference is matched byte for byte and is never asked.
+    static func isBlank(_ text: String?) -> Bool { nonEmpty(text) == nil }
+
+    /// Human text as written, its outer spaces too, or `nil` for a blank one.
+    static func present(_ text: String?) -> String? { isBlank(text) ? nil : text }
+
+    /// A list of human text without its blank entries.
+    static func present(_ texts: [String]?) -> [String] { (texts ?? []).filter { !isBlank($0) } }
+
+    /// Gear with its blank names absent. The `id` is matched exactly and is
+    /// never asked.
+    private static func shown(_ gear: Gear?) -> Gear? {
+        gear.map {
+            Gear(id: $0.id, brand: present($0.brand), model: present($0.model),
+                 variant: present($0.variant), label: present($0.label))
+        }
+    }
+
+    /// A generator that names no software states nothing, so it is absent.
+    static func importedGenerator(from wire: Generator?) -> Generator? {
+        guard let wire, let name = present(wire.name) else { return nil }
+        return Generator(name: name, version: present(wire.version), url: wire.url)
     }
 
     /// Whether `text` already names `variant`, bounded so a run of letters or digits
@@ -238,20 +294,20 @@ extension Codec {
         guard let gear else { return nil }
         let id = gear.id ?? ""
         let known = id.isEmpty || id == "custom" ? nil : labels[id]
-        if known == nil, let label = gear.label, !label.isEmpty {
+        if known == nil, let label = gear.label, !isBlank(label) {
             // A stated label often already names the variant, so it is added only
             // when the label leaves it out.
-            guard let stated = gear.variant, !stated.isEmpty,
+            guard let stated = gear.variant, !isBlank(stated),
                   !names(stated, in: label) else { return label }
             return "\(label) \(stated)"
         }
         let brandModel = [gear.brand, gear.model]
-            .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ")
+            .compactMap { $0 }.filter { !isBlank($0) }.joined(separator: " ")
         // `custom` marks off-registry gear and is never a product name, so it is
         // the one id never shown as one.
         let base = known ?? (brandModel.isEmpty ? (id == "custom" ? "" : id) : brandModel)
         guard !base.isEmpty else { return nil }
-        guard let variant = gear.variant, !variant.isEmpty else { return base }
+        guard let variant = gear.variant, !isBlank(variant) else { return base }
         return "\(base) \(variant)"
     }
 
@@ -262,13 +318,12 @@ extension Codec {
         guard let grind else { return nil }
         var parts: [String] = []
         if let gear = gearLabel(grind.grinder, labels) { parts.append(gear) }
-        if let setting = grind.setting?.trimmingCharacters(in: schemaWhitespace),
-           !setting.isEmpty {
-            parts.append(setting)
-        }
+        if let setting = nonEmpty(grind.setting) { parts.append(setting) }
         var text = parts.joined(separator: ", ")
-        if let microns = grind.micronsApprox {
-            let approx = "~\(Int(microns.rounded()))µm"
+        if let microns = grind.micronsApprox, microns.isFinite {
+            // Not through `Int`, which stops the process on a figure it cannot
+            // hold, and the schema sets no upper bound.
+            let approx = "~\(plainDecimal(microns.rounded()))µm"
             text = text.isEmpty ? approx : "\(text) (\(approx))"
         }
         return text.isEmpty ? nil : text
@@ -276,11 +331,13 @@ extension Codec {
 
     /// Project one wire tasting, deriving extraction yield where the three
     /// inputs exist. `recipes` indexes the already-imported collection, needed only
-    /// for the dose and the fallback beverage mass.
+    /// for the dose and the fallback beverage mass. `statesYield` is whether the
+    /// document has a `measured.yield` member at all, one of the wrong type
+    /// included, which the typed read cannot tell from an absent one.
     static func importedTasting(
-        from wire: Tasting, recipes: ReferenceIndex<ImportedRecipe>
+        from wire: Tasting, statesYield: Bool, recipes: ReferenceIndex<ImportedRecipe>
     ) -> ImportedTasting {
-        let measuredYieldGrams = wire.measured?.yield?.grams
+        let measuredYieldGrams = wire.measured?.yield?.positive?.grams
         var imported = ImportedTasting(
             id: wire.id,
             recipeRef: wire.recipeRef,
@@ -288,60 +345,57 @@ extension Codec {
             rating: wire.rating,
             perceivedExtraction: wire.perceived?.extraction,
             perceivedStrength: wire.perceived?.strength,
-            descriptors: wire.descriptors ?? [],
-            note: wire.note,
+            descriptors: present(wire.descriptors),
+            note: present(wire.note),
             lang: wire.lang,
             tds: wire.measured?.tds,
             measuredYieldGrams: measuredYieldGrams
         )
+        let recipe = recipes.referenced(by: wire.recipeRef)
         imported.extractionYieldPercent = extractionYieldPercent(
             tds: wire.measured?.tds,
-            measuredYield: wire.measured?.yield,
-            recipe: recipes.referenced(by: wire.recipeRef))
+            beverageGrams: statesYield ? measuredYieldGrams : recipe?.yieldGrams,
+            doseGrams: recipe?.coffeeGrams)
         return imported
     }
 
     /// `(beverage mass × TDS %) ÷ dose`, in percent — the derivation the spec
     /// states and declines to store, so one quantity is never held in two places
-    /// that can disagree. The beverage mass is the tasting's own measured yield
-    /// when it carries one and the recipe's otherwise; the dose is the recipe's.
-    /// `nil` on any missing or non-positive input, and for a carried yield that
-    /// reads as no single mass, a window or an unrecognized unit.
+    /// that can disagree. `nil` on any missing or non-positive input.
     private static func extractionYieldPercent(
-        tds: Double?, measuredYield: Quantity?, recipe: ImportedRecipe?
+        tds: Double?, beverageGrams: Double?, doseGrams: Double?
     ) -> Double? {
-        guard let tds, tds > 0, let recipe, recipe.coffeeGrams > 0 else { return nil }
-        let beverage = measuredYield?.hasMagnitude == true ? measuredYield?.grams : recipe.yieldGrams
-        guard let beverageGrams = beverage, beverageGrams > 0 else { return nil }
-        let percent = (beverageGrams * tds) / recipe.coffeeGrams
+        guard let tds, tds > 0, let doseGrams, doseGrams > 0,
+              let beverageGrams, beverageGrams > 0 else { return nil }
+        let percent = (beverageGrams * tds) / doseGrams
         return percent.isFinite && percent > 0 ? percent : nil
     }
 
     /// Map a wire bean to a normalized `ImportedBean`: altitudes → meters,
-    /// `roast_date` → ``CalendarDay``; everything else passed through
-    /// (forward-compat).
+    /// `roast_date` → ``CalendarDay``, blank human text → absent; everything
+    /// else passed through (forward-compat).
     static func importedBean(from wire: Bean) -> ImportedBean {
         ImportedBean(
             id: wire.id,
-            name: wire.name,
+            name: present(wire.name),
             roaster: wire.roaster.flatMap(importedParty(from:)),
             url: wire.url,
             images: wire.images ?? [],
             origin: importedOrigin(from: wire.origin),
             process: wire.process ?? [],
-            dryingMethod: wire.dryingMethod,
-            varietals: wire.varietals ?? [],
+            dryingMethod: present(wire.dryingMethod),
+            varietals: present(wire.varietals),
             roastLevel: wire.roastLevel,
             roastAgtron: wire.roastAgtron,
             restDays: wire.restDays,
             roastDate: wire.roastDate.flatMap(CalendarDay.init(iso8601:)),
-            productionRoaster: wire.productionRoaster,
+            productionRoaster: present(wire.productionRoaster),
             decaf: wire.decaf,
             form: wire.form,
             preferredExtraction: wire.preferredExtraction,
-            certifications: wire.certifications ?? [],
-            roasterNotes: wire.roasterNotes ?? [],
-            description: wire.description,
+            certifications: present(wire.certifications),
+            roasterNotes: present(wire.roasterNotes),
+            description: present(wire.description),
             lang: wire.lang)
     }
 
@@ -351,9 +405,8 @@ extension Codec {
     /// Attribution metadata never fails an import either way. The name is
     /// trimmed, like `title`.
     private static func importedParty(from wire: Party) -> ImportedParty? {
-        guard let name = wire.name?.trimmingCharacters(in: schemaWhitespace),
-              !name.isEmpty else { return nil }
-        return ImportedParty(name: name, url: wire.url, type: wire.type, role: wire.role)
+        guard let name = nonEmpty(wire.name) else { return nil }
+        return ImportedParty(name: name, url: wire.url, type: wire.type, role: present(wire.role))
     }
 
     private static func importedOrigin(from wire: Origin?) -> ImportedOrigin? {
@@ -365,19 +418,20 @@ extension Codec {
 
     private static func importedOriginItem(from wire: OriginItem) -> ImportedOriginItem {
         ImportedOriginItem(
-            name: wire.name,
+            name: present(wire.name),
             country: wire.country,
-            region: wire.region,
+            region: present(wire.region),
             producers: (wire.producers ?? []).compactMap(importedParty(from:)),
             altitude: importedAltitude(from: wire.altitude),
             process: wire.process ?? [],
-            varietals: wire.varietals ?? [],
-            harvestTime: wire.harvestTime,
+            varietals: present(wire.varietals),
+            harvestTime: present(wire.harvestTime),
             percentage: wire.percentage)
     }
 
     /// Canonical meters. An absent or unrecognized unit, or an all-empty band,
-    /// reads as absent — the rule measurements follow.
+    /// reads as absent, and beside a `value` the band is not read — the rules
+    /// measurements follow.
     private static func importedAltitude(from wire: Altitude?) -> ImportedAltitude? {
         guard let wire, let unit = wire.unit.flatMap(KnownAltitudeUnit.init(rawValue:)) else {
             return nil
@@ -385,13 +439,8 @@ extension Codec {
         func meters(_ value: Double) -> Double {
             Measurement(value: value, unit: unit.foundationUnit).converted(to: .meters).value
         }
-        let altitude = ImportedAltitude(
-            valueMeters: wire.value.map(meters),
-            minMeters: wire.min.map(meters),
-            maxMeters: wire.max.map(meters))
-        guard altitude.valueMeters != nil || altitude.minMeters != nil || altitude.maxMeters != nil else {
-            return nil
-        }
-        return altitude
+        if let value = wire.value { return ImportedAltitude(valueMeters: meters(value)) }
+        guard wire.min != nil || wire.max != nil else { return nil }
+        return ImportedAltitude(minMeters: wire.min.map(meters), maxMeters: wire.max.map(meters))
     }
 }

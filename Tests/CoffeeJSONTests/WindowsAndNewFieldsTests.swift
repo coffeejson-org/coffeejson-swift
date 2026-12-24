@@ -136,7 +136,7 @@ struct WindowsAndNewFieldsTests {
         #expect(notAVolume.maxMilliliters == nil)
     }
 
-    @Test("brew water stated in milliliters survives, and never converts to a mass")
+    @Test("brew water stated in milliliters stays milliliters on the wire type")
     func volumeStatedWater() throws {
         // ONIBUS publish every guide's water in cc.
         let json = #"""
@@ -147,12 +147,13 @@ struct WindowsAndNewFieldsTests {
         let water = try #require(doc.recipes?.first?.water)
 
         #expect(water.milliliters == 225)
-        // 225 mL at 92 °C is ~216.8 g. No conversion is defined, so none happens.
+        // `grams` also reads a dose and a yield, where milliliters are no unit:
+        // the count of 1 mL as 1 g is made where the water is read as water.
         #expect(water.grams == nil)
         #expect(water.effectiveGrams == nil)
     }
 
-    @Test("a volume-stated recipe still imports rather than failing on a missing mass")
+    @Test("a volume-stated recipe imports, with 1 mL counted as 1 g")
     func volumeStatedWaterImports() throws {
         let json = #"""
         {"coffeejson":"1.0","recipes":[{"title":"ハンドドリップ","coffee":{"value":13,"unit":"gram"},
@@ -160,7 +161,8 @@ struct WindowsAndNewFieldsTests {
         """#
         let imported = try Codec.decodeDocument(Data(json.utf8))
         #expect(imported.recipes[0].coffeeGrams == 13)
-        #expect(imported.recipes[0].waterGrams == nil)   // no mass was stated, and none is invented
+        #expect(imported.recipes[0].waterNominalGrams == 225)
+        #expect(imported.recipes[0].waterMilliliters == 225)
         #expect(imported.recipes[0].title == "ハンドドリップ")
     }
 
@@ -330,6 +332,45 @@ struct WindowsAndNewFieldsTests {
         let rest = try #require(doc.beans?.first?.restDays)
         #expect(rest.min == 14)
         #expect(rest.max == nil)
+    }
+
+    private func recipe(finishing members: String) throws -> ImportedRecipe {
+        try #require(Codec.decodeDocument(Data("""
+        {"coffeejson":"1.3","recipes":[{"title":"Shot","basis":"yield",
+          "coffee":{"value":18,"unit":"gram"},"yield":{"value":36,"unit":"gram"},\(members)}]}
+        """.utf8)).recipes.first)
+    }
+
+    @Test("a brew time printed as a window keeps its bounds, and is no finish time")
+    func finishWindowDecodes() throws {
+        let shot = try recipe(finishing: #""finish_window_s":{"min":25,"max":30}"#)
+        #expect(shot.finishWindowSeconds == FinishWindow(min: 25, max: 30))
+        #expect(shot.finishSeconds == nil)
+
+        let ceiling = try recipe(finishing: #""finish_window_s":{"max":180}"#)
+        #expect(ceiling.finishWindowSeconds == FinishWindow(max: 180))
+
+        let both = try recipe(finishing: #""finish_s":27,"finish_window_s":{"min":25,"max":30}"#)
+        #expect(both.finishSeconds == 27)
+        #expect(both.finishWindowSeconds == FinishWindow(min: 25, max: 30))
+    }
+
+    @Test("a window with no bound states nothing, and neither does one of the wrong type")
+    func finishWindowWithoutABound() throws {
+        #expect(try recipe(finishing: #""finish_window_s":{}"#).finishWindowSeconds == nil)
+        #expect(try recipe(finishing: #""finish_window_s":"25-30""#).finishWindowSeconds == nil)
+    }
+
+    @Test("a brew-time window survives an encode, under its wire name")
+    func finishWindowEncodes() throws {
+        let data = try Codec.encode(Document(version: "1.3", recipes: [Recipe(
+            title: "Shot", basis: "yield", coffee: .grams(18), yield: .grams(36),
+            finishWindowSeconds: FinishWindow(min: 25, max: 30))]))
+        let root = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let written = try #require((root["recipes"] as? [[String: Any]])?.first)
+        #expect(written["finish_window_s"] as? [String: Double] == ["min": 25, "max": 30])
+        #expect(try Codec.decodeDocument(data).recipes.first?.finishWindowSeconds
+            == FinishWindow(min: 25, max: 30))
     }
 
     @Test("ice with no stated amount still marks the recipe iced")

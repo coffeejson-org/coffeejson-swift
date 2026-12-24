@@ -26,9 +26,9 @@ public struct ImportedTasting: Equatable, Hashable, Sendable {
     public var perceivedExtraction: Double?
     /// Perceived strength, -1 (thin) … 0 (about right) … 1 (heavy).
     public var perceivedStrength: Double?
-    /// What the drinker tasted, verbatim and in order. Display text, not ids:
-    /// two match after folding case and trimming surrounding whitespace, and by
-    /// no looser rule.
+    /// What the drinker tasted, verbatim and in order, without a blank entry.
+    /// Display text, not ids: two match after folding case and trimming
+    /// surrounding whitespace, and by no looser rule.
     public var descriptors: [String]
     public var note: String?
     /// BCP-47 tag for ``note`` and ``descriptors``.
@@ -51,9 +51,10 @@ public struct ImportedTasting: Equatable, Hashable, Sendable {
     ///
     /// The beverage mass is this tasting's own measured yield when it carries one
     /// and the referenced recipe's yield otherwise — the measurement of this cup
-    /// before the mass it was brewed against. A carried yield that gives no
-    /// ``measuredYieldGrams``, a window or an unrecognized unit, derives nothing
-    /// rather than falling back to the recipe's. The dose is that recipe's, so a
+    /// before the mass it was brewed against. A stated yield that gives no
+    /// ``measuredYieldGrams`` derives nothing: a window, an unrecognized unit, a
+    /// mass at or below 0, or a member of the wrong type. The cup was weighed, and
+    /// the recipe's target is not what it weighed. The dose is that recipe's, so a
     /// tasting resolving no recipe derives nothing.
     ///
     /// `nil` whenever an input is missing or non-positive.

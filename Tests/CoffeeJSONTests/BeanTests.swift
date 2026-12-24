@@ -95,15 +95,15 @@ struct BeanTests {
         #expect(doc.recipes?.first?.title == "Recommended V60")
     }
 
-    @Test("a bare-string roaster fails to decode — a roaster is a party object")
-    func bareStringRoasterRejected() throws {
+    @Test("a bare-string roaster reads as absent, because a roaster is a party object")
+    func bareStringRoasterIsIgnored() throws {
         let json = Data("""
         { "coffeejson": "1.0",
           "beans": [ { "name": "Bag", "roaster": "Example Roastery" } ] }
         """.utf8)
-        #expect(throws: DecodingError.self) {
-            try JSONDecoder().decode(Document.self, from: json)
-        }
+        let bean = try #require(try JSONDecoder().decode(Document.self, from: json).beans?.first)
+        #expect(bean.name == "Bag")
+        #expect(bean.roaster == nil)
     }
 
     @Test("a beans array decodes as a catalog")

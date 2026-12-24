@@ -3,7 +3,7 @@ import Foundation
 /// A validated, canonical-units recipe produced by `Codec.decodeDocument`.
 ///
 /// Pure and consumer-agnostic. Timed pours are carried as ``pourSteps``
-/// (cumulative water, in the dimension it was stated), and values are *not*
+/// (cumulative water, in the unit it was stated), and values are *not*
 /// range-checked here: a consumer applies its own representable bounds.
 public struct ImportedRecipe: Equatable, Hashable, Sendable {
     /// The recipe's document-scoped `id`, when it declared one.
@@ -15,30 +15,66 @@ public struct ImportedRecipe: Equatable, Hashable, Sendable {
     /// into one. List by **array position** instead, the way this package
     /// addresses them, and mint a durable identity yourself if you need one.
     public var id: String?
+    /// The recipe's title, trimmed. `""` for a recipe whose title is missing,
+    /// blank or of the wrong type: show a placeholder of your own for it.
     public var title: String
     public var coffeeGrams: Double
-    /// Total brew water in canonical grams, or `nil` when this recipe states no
-    /// water *mass* at all — two different situations rather than two spellings
-    /// of zero. A **yield-basis** recipe has no brew water to state; a
-    /// **volume-stated** one published milliliters, and no mass⇄volume conversion
-    /// is defined. ``waterStatedByVolume`` says which, and ``waterMilliliters``
-    /// carries the author's number.
+    /// The brew water as the document states it, with its unit: the reading to
+    /// store, and to write when the recipe is shared again. A window stays a
+    /// window, and `milliliter` and `ounce` stay as stated. A recipe that states
+    /// only a ratio has the ratio times the dose here, in the dose's unit. `nil`
+    /// for a **yield-basis** recipe, which has no brew water to state.
     ///
-    /// Never substitute zero: zero is a quantity a person could pour, and this is
-    /// the absence of one.
-    public var waterGrams: Double?
+    /// The file keeps `milliliter` where its author wrote it, so this is the
+    /// lossless reading and the default one. The other reference readers name it
+    /// `water` too.
+    public var water: Quantity? { statedWater }
+    // Why not `private(set)` on a stored `water`: its key path stays writable
+    // at run time, so the test that pins this could not tell the two apart.
+    private var statedWater: Quantity?
+    /// The brew water as a mass in canonical grams: the reading to brew with,
+    /// to scale and to compare. Water stated in milliliters counts 1 mL as 1 g,
+    /// so 225 mL and 225 g both read 225. That is the format's nominal conversion
+    /// for brew water, a convention and not a measurement of hot water, and every
+    /// reader derives the same figure. A window reads as its midpoint, marked
+    /// under ``DerivedQuantities/water``. `nil` only for a **yield-basis**
+    /// recipe.
+    ///
+    /// Never write this back as `gram` for water stated by volume: store and
+    /// share ``water``. A consumer's own density model gives an estimate of its
+    /// own, shown beside this figure and never used for the ratio, for scaling or
+    /// for a comparison.
+    public var waterNominalGrams: Double? {
+        waterStatedByVolume ? waterMilliliters : statedWaterGrams
+    }
+    /// Total brew water in canonical grams when the document states it as a
+    /// mass or as a ratio, and `nil` when it states it in milliliters or the
+    /// recipe is on a yield basis.
+    ///
+    /// Never substitute zero for `nil`: zero is a quantity a person could pour,
+    /// and this is the absence of one.
+    @available(*, deprecated, message: """
+        Choose the reading you need. waterNominalGrams is the mass to brew and scale with: \
+        always present for brew water, grams as stated or milliliters counted 1 to 1. \
+        water is the quantity as stated, with its unit: the one to store and to share again. \
+        waterGrams is nil for water stated in milliliters.
+        """)
+    public var waterGrams: Double? {
+        get { statedWaterGrams }
+        set { statedWaterGrams = newValue }
+    }
+    private var statedWaterGrams: Double?
     /// Water-to-coffee ratio, or `nil` when this recipe supports none.
     ///
-    /// Stated by the author where they gave one, computed from the two masses
-    /// where they gave those, and absent where neither is available — a
-    /// volume-stated water and a non-positive dose each leave nothing to divide.
-    /// Whether it came from arithmetic on a midpointed window is recorded under
-    /// ``DerivedQuantities/ratio``.
+    /// Computed from the dose and the water where the document gives both,
+    /// whatever `ratio` it states beside them: the measurements are
+    /// authoritative. Water in milliliters divides as its mass in
+    /// ``waterNominalGrams`` does. The stated `ratio` is read where the document
+    /// gives no water, or a dose that is not positive. Whether the number came
+    /// from arithmetic on a midpointed window, and differs from the stated
+    /// one, is recorded under ``DerivedQuantities/ratio``.
     public var ratio: Double?
-    /// The wire stated brew water **by volume**, so ``waterGrams`` and ``ratio``
-    /// are `nil`: display from ``waterMilliliters`` and never invent a mass. This
-    /// separates the two absences — `waterGrams == nil` alone says only that no
-    /// mass was stated.
+    /// The wire stated brew water **by volume**: ``water`` is in `milliliter`.
     public var waterStatedByVolume: Bool
     /// The stated brew-water volume in milliliters when
     /// ``waterStatedByVolume`` — the author's number, or a stated window's
@@ -54,8 +90,8 @@ public struct ImportedRecipe: Equatable, Hashable, Sendable {
     /// render the window from ``rawJSON``.
     public var derivedQuantities: DerivedQuantities
 
-    /// The brewer as the document states it. Render it with
-    /// ``Gear/displayLabel(using:)`` to supply your own labels.
+    /// The brewer as the document states it, without a name that is blank.
+    /// Render it with ``Gear/displayLabel(using:)`` to supply your own labels.
     public var brewer: Gear?
     /// The filter basket (espresso), when stated.
     public var basket: Gear?
@@ -77,10 +113,14 @@ public struct ImportedRecipe: Equatable, Hashable, Sendable {
     /// Kept out of ``grindDescription`` because it is a vocabulary token a
     /// consumer localizes, not prose the sender wrote.
     public var grindSize: String?
-    /// Timed pour steps, in order — `at_s` plus cumulative grams, as sent.
+    /// Timed pour steps, in order — `at_s` plus cumulative water, as sent.
     public var pourSteps: [ImportedPourStep]
     /// Drawdown cue, in seconds from the start of the brew.
     public var finishSeconds: Double?
+    /// The window the source prints for the whole brew's time. `nil` when the
+    /// document states none, or one with no bound. Nothing here is a midpoint: a
+    /// recipe that states only the window has no ``finishSeconds``.
+    public var finishWindowSeconds: FinishWindow?
 
     /// Raw `method` slug (e.g. `pour_over`) for display.
     public var methodSlug: String?
@@ -92,8 +132,15 @@ public struct ImportedRecipe: Equatable, Hashable, Sendable {
     /// Every step the brew model could not schedule as a pour, in order —
     /// surfaced as data rather than as a rendered line.
     public var readOnlySteps: [ImportedReadOnlyStep]
-    /// Beverage mass in the cup, canonical grams — set on a yield-basis recipe;
-    /// a water-basis recipe may still carry it when the sender measured yield.
+    /// For each step that was read, in document order, whether it went to
+    /// ``pourSteps``; empty where every pour came before every other step.
+    /// Why not one stored list of every step: both lists can be set and are
+    /// initializer parameters, so a third would be a second copy of each step
+    /// that an edit to either leaves behind.
+    var stepIsPour: [Bool] = []
+    /// Beverage mass out, before any addition joins it, in canonical grams. Set
+    /// on a yield-basis recipe; a water-basis recipe may still carry it when the
+    /// sender measured yield.
     public var yieldGrams: Double?
     /// For espresso-style brews, in canonical bar.
     public var pressureBar: Double?
@@ -143,6 +190,7 @@ public struct ImportedRecipe: Equatable, Hashable, Sendable {
         ratio: Double?,
         waterStatedByVolume: Bool = false,
         waterMilliliters: Double? = nil,
+        water: Quantity? = nil,
         waterTemperatureCelsius: Double? = nil,
         derivedQuantities: DerivedQuantities = [],
         brewer: Gear? = nil,
@@ -154,6 +202,7 @@ public struct ImportedRecipe: Equatable, Hashable, Sendable {
         grindSize: String? = nil,
         pourSteps: [ImportedPourStep] = [],
         finishSeconds: Double? = nil,
+        finishWindowSeconds: FinishWindow? = nil,
         methodSlug: String? = nil,
         brewerLabel: String? = nil,
         micronsApprox: Double? = nil,
@@ -176,10 +225,12 @@ public struct ImportedRecipe: Equatable, Hashable, Sendable {
         self.id = id
         self.title = title
         self.coffeeGrams = coffeeGrams
-        self.waterGrams = waterGrams
+        self.statedWaterGrams = waterGrams
         self.ratio = ratio
         self.waterStatedByVolume = waterStatedByVolume
         self.waterMilliliters = waterMilliliters
+        self.statedWater = water
+            ?? (waterStatedByVolume ? waterMilliliters.map(Quantity.milliliters) : waterGrams.map(Quantity.grams))
         self.waterTemperatureCelsius = waterTemperatureCelsius
         self.derivedQuantities = derivedQuantities
         self.brewer = brewer
@@ -191,6 +242,7 @@ public struct ImportedRecipe: Equatable, Hashable, Sendable {
         self.grindSize = grindSize
         self.pourSteps = pourSteps
         self.finishSeconds = finishSeconds
+        self.finishWindowSeconds = finishWindowSeconds
         self.methodSlug = methodSlug
         self.brewerLabel = brewerLabel
         self.micronsApprox = micronsApprox
@@ -212,22 +264,34 @@ public struct ImportedRecipe: Equatable, Hashable, Sendable {
     }
 }
 
-/// A pour step's water target, in the dimension the author stated it.
+/// A pour step's water target, in the unit the author stated it.
 ///
-/// The format defines no mass⇄volume conversion, so a step is a mass or a
-/// volume and never both. A consumer that works in one dimension writes the
-/// `case` that decides what the other means to it: convert by its own model and
-/// show the result as converted, or decline the step.
+/// The case says what to show: a target stated in milliliters is shown, and
+/// shared again, in milliliters. ``nominalGrams`` is the one scale both cases
+/// compare on.
 public enum WaterTarget: Equatable, Hashable, Sendable {
     /// Stated as a mass (`gram` or `ounce`), in canonical grams.
     case grams(Double)
     /// Stated as a volume (`milliliter`), as stated.
     case milliliters(Double)
+
+    /// This target as a mass in grams, with 1 mL counted as 1 g: the format's
+    /// nominal conversion for brew water, a convention and not a measurement of
+    /// hot water. It is the author's number, not an estimate. Use it wherever a
+    /// mass is needed: a timer on a scale, the water one pour adds, a
+    /// comparison with ``ImportedRecipe/waterNominalGrams``. A consumer's own
+    /// density model never replaces it there.
+    public var nominalGrams: Double {
+        switch self {
+        case .grams(let grams): return grams
+        case .milliliters(let milliliters): return milliliters
+        }
+    }
 }
 
 /// A single timed pour as it came off the wire: an absolute trigger time and the
-/// cumulative water the scale should read by the *end* of the step, in the
-/// dimension it was stated (a consumer clamps or rescales to its own model).
+/// cumulative brew water poured by the *end* of the step, in the
+/// unit it was stated (a consumer clamps or rescales to its own model).
 public struct ImportedPourStep: Equatable, Hashable, Sendable {
     public var atSeconds: Double
     public var cumulativeWater: WaterTarget
@@ -276,6 +340,11 @@ public struct ImportedReadOnlyStep: Equatable, Hashable, Sendable {
     /// Seconds from brew start at which the document cues this step. `nil` means
     /// sequential or user-paced.
     public var atSeconds: Double?
+    /// The cumulative water the document states for this step, as
+    /// ``ImportedPourStep/cumulativeWater`` carries it. Set on a step that states
+    /// no ``atSeconds`` to schedule it by, and `nil` when the document states no
+    /// water for the step in a recognized unit.
+    public var cumulativeWater: WaterTarget?
     /// How long this step's action takes — the plunge, the steep, the stir.
     public var actionDurationSeconds: Double?
     public var instruction: String?
@@ -287,12 +356,14 @@ public struct ImportedReadOnlyStep: Equatable, Hashable, Sendable {
     public init(
         kind: String? = nil,
         atSeconds: Double? = nil,
+        cumulativeWater: WaterTarget? = nil,
         actionDurationSeconds: Double? = nil,
         instruction: String? = nil,
         label: String? = nil
     ) {
         self.kind = kind
         self.atSeconds = atSeconds
+        self.cumulativeWater = cumulativeWater
         self.actionDurationSeconds = actionDurationSeconds
         self.instruction = instruction
         self.label = label
@@ -300,7 +371,7 @@ public struct ImportedReadOnlyStep: Equatable, Hashable, Sendable {
 
     /// A wholly empty step object says nothing and is not carried.
     var statesSomething: Bool {
-        kind != nil || atSeconds != nil || actionDurationSeconds != nil
+        kind != nil || atSeconds != nil || cumulativeWater != nil || actionDurationSeconds != nil
             || instruction != nil || label != nil
     }
 }
@@ -315,7 +386,7 @@ public struct DerivedQuantities: OptionSet, Sendable, Equatable, Hashable {
 
     /// ``ImportedRecipe/coffeeGrams`` is the midpoint of a stated dose window.
     public static let coffee = DerivedQuantities(rawValue: 1 << 0)
-    /// ``ImportedRecipe/waterGrams`` is a water window's midpoint — or, for a
+    /// ``ImportedRecipe/waterNominalGrams`` is a water window's midpoint — or, for a
     /// recipe stating a dose at a ratio, a windowed *dose*'s midpoint scaled by
     /// that ratio. Two stated points derive an exact water and set nothing here.
     public static let water = DerivedQuantities(rawValue: 1 << 1)
@@ -326,10 +397,13 @@ public struct DerivedQuantities: OptionSet, Sendable, Equatable, Hashable {
     public static let waterTemperature = DerivedQuantities(rawValue: 1 << 3)
     /// ``ImportedRecipe/pressureBar`` is a pressure window's midpoint.
     public static let pressure = DerivedQuantities(rawValue: 1 << 4)
-    /// At least one timed pour's target is a `to_water` window's midpoint.
+    /// At least one step's water target, timed or not, is a `to_water` window's
+    /// midpoint.
     public static let steps = DerivedQuantities(rawValue: 1 << 5)
     /// ``ImportedRecipe/ratio`` was computed from at least one midpointed
-    /// operand, so the number is the codec's rather than a stated ratio.
+    /// operand, so the number is the codec's rather than a stated ratio. A
+    /// stated `ratio` the windows bear out is the author's number and sets
+    /// nothing here.
     public static let ratio = DerivedQuantities(rawValue: 1 << 6)
 }
 
@@ -354,5 +428,33 @@ extension ImportedRecipe {
     public func grindDescription(forLanguage tag: String?) -> String? {
         Grind(grinder: grinder, setting: grindSetting, micronsApprox: micronsApprox)
             .displayDescription(forLanguage: tag)
+    }
+}
+
+/// One step of an imported recipe: a timed pour, or a step shown read-only.
+public enum ImportedStep: Equatable, Hashable, Sendable {
+    case pour(ImportedPourStep)
+    case readOnly(ImportedReadOnlyStep)
+}
+
+extension ImportedRecipe {
+    /// Every step of ``pourSteps`` and ``readOnlySteps``, in the order the
+    /// document's author gave them. The format has a consumer keep that order,
+    /// and neither list alone holds it: an untimed step between two pours has
+    /// no time to be placed by.
+    ///
+    /// For a recipe built by hand, or one whose two lists were edited to
+    /// another length since it was read, the order is not known: the pours
+    /// come first, then the read-only steps.
+    public var steps: [ImportedStep] {
+        var pours = pourSteps.makeIterator()
+        var shown = readOnlySteps.makeIterator()
+        guard !stepIsPour.isEmpty, stepIsPour.count == pourSteps.count + readOnlySteps.count,
+              stepIsPour.count(where: { $0 }) == pourSteps.count else {
+            return pourSteps.map(ImportedStep.pour) + readOnlySteps.map(ImportedStep.readOnly)
+        }
+        return stepIsPour.compactMap {
+            $0 ? pours.next().map(ImportedStep.pour) : shown.next().map(ImportedStep.readOnly)
+        }
     }
 }

@@ -250,15 +250,15 @@ struct DecodeDocumentTests {
         }
     }
 
-    @Test("importedRecipe(from:) names a wrong-typed field rather than leaking a DecodingError")
-    func importedRecipeFromDataNamesWrongFieldType() {
+    @Test("importedRecipe(from:) reads past a wrong-typed member, as the document reader does")
+    func importedRecipeFromDataIgnoresWrongFieldType() throws {
         let json = Data(#"""
         {"title":"V60","coffee":{"value":15,"unit":"gram"},
          "water":{"value":250,"unit":"gram"},"water_temp":"hot"}
         """#.utf8)
-        #expect(throws: ImportError.validation(.wrongFieldType(field: "water_temp"))) {
-            try Codec.importedRecipe(from: json)
-        }
+        let recipe = try Codec.importedRecipe(from: json)
+        #expect(recipe.title == "V60")
+        #expect(recipe.waterTemperatureCelsius == nil)
     }
 
     @Test("importedBean(from:) reports non-JSON in this package's vocabulary")
@@ -268,12 +268,12 @@ struct DecodeDocumentTests {
         }
     }
 
-    @Test("importedBean(from:) names a wrong-typed field rather than leaking a DecodingError")
-    func importedBeanFromDataNamesWrongFieldType() {
+    @Test("importedBean(from:) reads past a wrong-typed member, as the document reader does")
+    func importedBeanFromDataIgnoresWrongFieldType() throws {
         let json = Data(#"{"name":"Nano Challa","roast_agtron":"sixty-five"}"#.utf8)
-        #expect(throws: ImportError.validation(.wrongFieldType(field: "roast_agtron"))) {
-            try Codec.importedBean(from: json)
-        }
+        let bean = try Codec.importedBean(from: json)
+        #expect(bean.name == "Nano Challa")
+        #expect(bean.roastAgtron == nil)
     }
 
     @Test("importedRecipe(from:) separates a UTF-8 fault from a syntax fault, as the envelope reader does")

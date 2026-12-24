@@ -76,7 +76,8 @@ struct ReferenceIndexTests {
             for (tasting, imported) in zip(wire, document.tastings) {
                 let named = Self.linear(document.recipes.map(\.id), tasting.recipeRef)
                 let alone = named.map { [document.recipes[$0]] } ?? []
-                #expect(imported == Codec.importedTasting(from: tasting, recipes: ReferenceIndex(alone)))
+                #expect(imported == Codec.importedTasting(
+                    from: tasting, statesYield: tasting.measured?.yield != nil, recipes: ReferenceIndex(alone)))
                 compared += 1
             }
         }

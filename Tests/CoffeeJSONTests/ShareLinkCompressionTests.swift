@@ -38,7 +38,7 @@ struct ShareLinkCompressionTests {
         let r = try #require(try ShareLink.importDocument(from: link(compressed)).recipes.first)
         #expect(r.title == "Link V60")
         #expect(r.coffeeGrams == 15)
-        #expect(r.waterGrams == 250)
+        #expect(r.waterNominalGrams == 250)
     }
 
     @Test("a small-window stream decodes — the dispatch is on the nibble, not on 0x78")

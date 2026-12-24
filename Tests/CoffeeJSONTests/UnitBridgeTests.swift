@@ -74,8 +74,8 @@ struct UnitBridgeTests {
     @Test("a quantity reads in its own dimension and no other")
     func dimensionsDoNotCross() {
         // Foundation converts milliliters to grams through base units and
-        // returns a number. The format defines no such conversion, so neither
-        // does this.
+        // returns a number. The format counts 1 mL as 1 g for brew water alone,
+        // and `grams` also reads a dose and a yield, so it converts none.
         #expect(Quantity(value: 250, unit: "milliliter").grams == nil)
         #expect(Quantity(value: 250, unit: "gram").milliliters == nil)
         #expect(Quantity(value: 250, unit: "gram").celsius == nil)

@@ -2,64 +2,102 @@ import Testing
 import Foundation
 @testable import CoffeeJSON
 
-/// `.notADocument` means one thing: the envelope could not be read. A modeled
-/// field carrying the wrong type is a fault *in* a document, and reports as
-/// ``ImportError/wrongFieldType(field:)`` naming that field.
+/// A member of the wrong JSON type is ignored and the rest of the document is
+/// read, as an unknown member is. `.notADocument` still means one thing: the
+/// envelope could not be read.
 ///
-/// The second half of this suite matters most. Narrowing an error is safe only
-/// if the inputs that are not documents still report `.notADocument`, so those
-/// inputs are pinned here.
+/// The second half of this suite matters most. Reading past a wrong type is
+/// safe only if the inputs that are not documents still report
+/// `.notADocument`, so those inputs are pinned here.
 @Suite("Wrong field type")
 struct WrongFieldTypeTests {
-    @Test("a bean's roaster written as a bare string names roaster, not the format")
-    func bareStringRoasterNamesTheField() {
-        #expect(throws: ImportError.validation(.wrongFieldType(field: "roaster"))) {
-            try decodeDocument(#"{"coffeejson":"1.0","beans":[{"name":"Nano Challa","roaster":"Example Roastery"}]}"#)
-        }
+    @Test("a bean's roaster written as a bare string is ignored, and the bean is read")
+    func bareStringRoasterIsIgnored() throws {
+        let bean = try decodeBean(#"{"coffeejson":"1.0","beans":[{"name":"Nano Challa","roaster":"Example Roastery"}]}"#)
+        #expect(bean.name == "Nano Challa")
+        #expect(bean.roaster == nil)
     }
 
-    @Test("a wrong type deep in a collection names the field, not its index")
-    func deepWrongTypeNamesTheLeafField() {
-        #expect(throws: ImportError.validation(.wrongFieldType(field: "roast_agtron"))) {
-            try decodeDocument(#"{"coffeejson":"1.0","beans":[{"name":"Nano Challa","roast_agtron":"sixty-five"}]}"#)
-        }
+    @Test("a wrong type deep in a collection is ignored, and its neighbors are read")
+    func deepWrongTypeIsIgnored() throws {
+        let bean = try decodeBean(#"{"coffeejson":"1.0","beans":[{"name":"Nano Challa","roast_level":"light","roast_agtron":"sixty-five"}]}"#)
+        #expect(bean.roastAgtron == nil)
+        #expect(bean.roastLevel == "light")
     }
 
     private static let validRecipe = #"""
         {"title":"V60","coffee":{"value":15,"unit":"gram"},"water":{"value":250,"unit":"gram"}}
         """#
 
-    @Test("an envelope collection written as a scalar names that collection")
-    func wrongTypeOnAnEnvelopeCollection() {
-        #expect(throws: ImportError.validation(.wrongFieldType(field: "recipes"))) {
+    @Test("an envelope collection written as a scalar is ignored, and the other collection is read")
+    func wrongTypeOnAnEnvelopeCollection() throws {
+        let document = try decodeDocument(#"{"coffeejson":"1.0","beans":[{"name":"Nano Challa"}],"recipes":"nope"}"#)
+        #expect(document.beans.map(\.name) == ["Nano Challa"])
+        #expect(document.recipes.isEmpty)
+        #expect(throws: ImportError.decode(.emptyDocument)) {
             try decodeDocument(#"{"coffeejson":"1.0","recipes":"nope"}"#)
         }
     }
 
-    // Envelope § Fields: a slot claiming an entity and holding a number is
-    // malformed, and an importer rejects the document rather than skipping it.
-    // All three collections, because the rule is the envelope's and not one
-    // collection's.
-    @Test("a collection element that is not an object names the collection",
+    // Envelope § Fields: an element that is not an object is ignored and does
+    // not count. All three collections, because the rule is the envelope's and
+    // not one collection's.
+    @Test("a collection element that is not an object is ignored, and the rest is read",
+          arguments: ["17", "null", #""V60""#, "[]", "true"])
+    func nonObjectCollectionElementIsIgnored(_ element: String) throws {
+        let document = try decodeDocument(#"""
+            {"coffeejson":"1.0","beans":[\#(element),{"name":"Nano Challa"}],
+             "recipes":[\#(element),\#(Self.validRecipe),\#(element)],
+             "tastings":[{"rating":4},\#(element)]}
+            """#)
+        #expect(document.beans.map(\.name) == ["Nano Challa"])
+        #expect(document.recipes.map(\.title) == ["V60"])
+        #expect(document.tastings.map(\.rating) == [4])
+    }
+
+    @Test("an element that is ignored does not count, so the single bean beside it is the recipe's")
+    func anIgnoredElementDoesNotCount() throws {
+        let document = try decodeDocument(
+            #"{"coffeejson":"1.0","beans":[null,{"name":"Nano Challa"}],"recipes":[\#(Self.validRecipe)]}"#)
+        #expect(document.recipesShareSingleBean)
+        #expect(document.associatedBean(forRecipeAt: 0)?.name == "Nano Challa")
+    }
+
+    @Test("each object keeps its own carried bytes beside an element that is ignored")
+    func carriedBytesStayWithTheirObject() throws {
+        let document = try decodeDocument(#"""
+            {"coffeejson":"1.0","beans":[17,{"name":"First","x":1},null,{"name":"Second","x":2}],
+             "recipes":["V60",{"title":"A","coffee":{"value":15,"unit":"gram"},"ratio":16,"x":1},
+                        17,{"title":"B","coffee":{"value":15,"unit":"gram"},"ratio":16,"x":2}]}
+            """#)
+        func carried(_ data: Data?) throws -> Int? {
+            (try JSONSerialization.jsonObject(with: try #require(data)) as? [String: Any])?["x"] as? Int
+        }
+        #expect(try document.beans.map { try carried($0.rawJSON) } == [1, 2])
+        #expect(try document.recipes.map { try carried($0.rawJSON) } == [1, 2])
+    }
+
+    @Test("a collection of nothing but such elements is empty",
           arguments: [
-            ("recipes", #"{"coffeejson":"1.0","recipes":[17,\#(validRecipe)]}"#),
-            ("beans", #"{"coffeejson":"1.0","beans":[17,{"name":"Nano Challa"}]}"#),
-            ("tastings", #"{"coffeejson":"1.0","recipes":[\#(validRecipe)],"tastings":[17]}"#),
+            #"{"coffeejson":"1.0","recipes":[17]}"#,
+            #"{"coffeejson":"1.0","recipes":[null]}"#,
+            #"{"coffeejson":"1.0","beans":[null],"recipes":[17,"Sunday V60"]}"#,
+            #"{"coffeejson":"1.0","beans":[[]],"tastings":[{"rating":4}]}"#,
           ])
-    func nonObjectCollectionElementNamesTheCollection(_ collection: String, _ json: String) {
-        #expect(throws: ImportError.validation(.wrongFieldType(field: collection))) {
+    func nothingButSuchElementsIsEmpty(_ json: String) {
+        #expect(throws: ImportError.decode(.emptyDocument)) {
             try decodeDocument(json)
         }
     }
 
-    @Test("the field named is the wire key, so it matches what the document actually says")
-    func fieldIsNamedByItsWireKey() {
-        #expect(throws: ImportError.validation(.wrongFieldType(field: "water_temp"))) {
-            try decodeDocument(#"""
+    @Test("a member of the wrong type in a recipe is ignored, and the recipe is read")
+    func wrongTypedRecipeMemberIsIgnored() throws {
+        let recipe = try decodeRecipe(#"""
             {"coffeejson":"1.0","recipes":[{"title":"V60","coffee":{"value":15,"unit":"gram"},
               "water":{"value":250,"unit":"gram"},"water_temp":"hot"}]}
             """#)
-        }
+        #expect(recipe.waterTemperatureCelsius == nil)
+        #expect(recipe.waterNominalGrams == 250)
     }
 
     @Test("JSON with no envelope member is still not a document")
@@ -109,26 +147,14 @@ struct WrongFieldTypeTests {
         }
     }
 
-    @Test("a collection element that is null names the collection",
-          arguments: [
-            ("recipes", #"{"coffeejson":"1.0","recipes":[null]}"#),
-            ("beans", #"{"coffeejson":"1.0","beans":[null]}"#),
-            ("tastings", #"{"coffeejson":"1.0","recipes":[\#(validRecipe)],"tastings":[null]}"#),
-          ])
-    func nullCollectionElementNamesTheCollection(_ collection: String, _ json: String) {
-        #expect(throws: ImportError.validation(.wrongFieldType(field: collection))) {
-            try decodeDocument(json)
-        }
-    }
-
-    @Test("a null nested in a recipe names its field")
-    func nestedNullNamesTheLeafField() {
-        #expect(throws: ImportError.validation(.wrongFieldType(field: "steps"))) {
-            try decodeDocument(#"""
+    @Test("a null among a recipe's steps is ignored, and the other steps keep their order")
+    func nestedNullIsIgnored() throws {
+        let recipe = try decodeRecipe(#"""
             {"coffeejson":"1.0","recipes":[{"title":"V60","coffee":{"value":15,"unit":"gram"},
-              "water":{"value":250,"unit":"gram"},"steps":[null]}]}
+              "water":{"value":250,"unit":"gram"},
+              "steps":[null,{"at_s":0,"to_water":{"value":50,"unit":"gram"}},17,{"at_s":45,"to_water":{"value":250,"unit":"gram"}}]}]}
             """#)
-        }
+        #expect(recipe.pourSteps.map(\.atSeconds) == [0, 45])
     }
 
     @Test("a bare null read as a recipe or a bean is not a document, as a bare array is not")
@@ -146,8 +172,8 @@ struct WrongFieldTypeTests {
 
     @Test("a missing required field still reports that field, not a wrong type")
     func missingRequiredFieldIsUnchanged() {
-        #expect(throws: ImportError.validation(.missingRequiredField("title"))) {
-            try decodeDocument(#"{"coffeejson":"1.0","recipes":[{"coffee":{"value":15,"unit":"gram"},"water":{"value":250,"unit":"gram"}}]}"#)
+        #expect(throws: ImportError.validation(.missingRequiredField("coffee"))) {
+            try decodeDocument(#"{"coffeejson":"1.0","recipes":[{"title":"V60","water":{"value":250,"unit":"gram"}}]}"#)
         }
     }
 

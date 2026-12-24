@@ -8,7 +8,7 @@ import Foundation
 /// Representable-range bounds are deliberately absent. A value outside what a
 /// *consumer* can store is that consumer's policy and its own error to declare;
 /// this type describes the format, not anyone's model of it.
-public enum ImportError: Error, Equatable, Sendable {
+public enum ImportError: Error, Equatable, Hashable, Sendable {
     /// The link, the URL, or the payload envelope — nothing was decoded yet.
     case transport(Transport)
     /// Bytes were read, and they are not this format.
@@ -71,7 +71,7 @@ public enum ImportError: Error, Equatable, Sendable {
 
     /// Nothing was read: the link, the URL, or the payload envelope was wrong
     /// before any bytes could become JSON.
-    public enum Transport: Error, Equatable, Sendable {
+    public enum Transport: Error, Equatable, Hashable, Sendable {
         /// No `d` parameter, or an empty one.
         case noPayload
         /// Characters outside the base64url alphabet.
@@ -96,7 +96,7 @@ public enum ImportError: Error, Equatable, Sendable {
     }
 
     /// Bytes were read and are not this format. Retrying will not help.
-    public enum Decode: Error, Equatable, Sendable {
+    public enum Decode: Error, Equatable, Hashable, Sendable {
         case notUTF8
         /// Valid UTF-8, but not JSON.
         case notJSON
@@ -120,18 +120,17 @@ public enum ImportError: Error, Equatable, Sendable {
     /// A document that decoded, and then failed one of the format's rules. These
     /// carry detail the decode cases do not, and they are not part of the
     /// cross-language vocabulary.
-    public enum Validation: Error, Equatable, Sendable {
-        /// A required field (`title`, `coffee`, and `water` or `yield` per the
-        /// recipe's basis) was absent — or, for a measurement, carried a unit
-        /// this package does not recognize, which reads as absent.
+    public enum Validation: Error, Equatable, Hashable, Sendable {
+        /// A quantity a recipe needs (`coffee`, and `water` or `yield` per the
+        /// recipe's basis) was absent — or read as absent: one of the wrong
+        /// JSON type, in a unit this package does not recognize, or at or below
+        /// 0. Thrown for a document only when no bean and no recipe is left;
+        /// otherwise it is the reason in ``SkippedRecipe``.
         case missingRequiredField(String)
         /// A modeled field carried the wrong JSON type, named by its **wire
-        /// key** so the name matches what the document says.
-        ///
-        /// Deliberately outside the shared decode vocabulary: the corpus reaches
-        /// its verdict from the envelope alone and never inspects a field, so an
-        /// implementation running it still reports `not_a_document` for every
-        /// input the corpus defines. This only splits inputs it never reaches.
+        /// key**. No reader in this package throws it: a member of the wrong
+        /// type is ignored and the rest of the document is read, as the format
+        /// asks of a consumer. The case stays for code that matches on it.
         case wrongFieldType(field: String)
         /// A numeric field carried a value JSON has no way to write — an
         /// infinity or a NaN — named by its **wire key**, or by the empty string
